@@ -23,7 +23,8 @@ v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	859.4796 [
 v10	2026-12-09	keeper v2 + precedence-chain block moves (~15% of proposals)	860.7725 [CF] (mean 34.4309, max 4187ms)	25/25 OK [CF]	Submitted by human; closest challenger yet but BELOW keeper v2 by 0.6718 — not promoted
 v11	2026-12-09	v2 with segment reversals removed (or-opt instead)	862.8232 [CF] (mean 34.5129, max 4062ms)	25/25 OK [CF]	NEW KEEPER — beats v2 [CF] by +1.3790 (16 better / 8 worse / 1 same)
 v12	2026-12-09	v11 + directed successor-insert moves (~30%)	863.8436 [CF] (mean 34.5537, max 4156ms)	25/25 OK [CF]	NEW KEEPER — beats v11 [CF] by +1.0203 (13 better / 11 worse / 1 same)
-v13	2026-12-09	keeper v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/B)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v13	2026-12-09	v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/B)	862.9541 [CF] (mean 34.5182, max 4109ms)	25/25 OK [CF]	BELOW keeper v12 by 0.8894 — not promoted; hypothesis partially confirmed (#10 +0.4444)
+v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
 
 Template for new entries
 ### vN — short title
@@ -222,8 +223,41 @@ Template for new entries
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
   statement targets; N=1 outputs "1"; sample1 runtime 4.20s; synthetic smoke instances valid
   (incl. a cost-family one). No local scores used or recorded.
-- [CF]: not measured. Submission blocked for the agent again (no authenticated session);
-  human submits and pastes docs/results/v13_cf.txt. Keeper v12 (863.8436 [CF]) stands.
+- [CF] (docs/results/v13_cf.txt, pasted by human): total 862.9541, mean 34.5182,
+  max 4109ms, 25/25 OK. Vs keeper v12: -0.8894 (12 better / 13 worse).
+  HYPOTHESIS PARTIALLY CONFIRMED: the targeted cost test #10 improved +0.4444, but the
+  cost term over-corrected on gain-bound tests (#6 -0.7447, #3 -0.3529, #17 -0.3438,
+  #11 -0.2904). Global cost-aware successor bias costs too much collaboration gain.
+- Decision: NOT promoted. Keeper remains v12 (863.8436 [CF]). Follow-up lever: gate the
+  cost term on actual budget pressure instead of applying it globally.
+
+### v14 — budget-gated cost-aware ranking on keeper v12 (SOLE PENDING CANDIDATE)
+- Hypothesis: the v13 cost term is only useful when the budget actually binds. v13 applied
+  it globally, fixing its target #10 (+0.4444) but over-correcting on gain-bound tests
+  (#6 -0.7447, #3 -0.3529, #17 -0.3438). Gating it on measured budget pressure keeps v12's
+  ranking on instances with slack and uses v13's ranking only when cost threatens.
+  Gate: after setState(initialOrder()), costAware = curCost/B > 0.90 (EDF start cost).
+- Expected to help / hurt: helps only if tight-budget tests show high EDF pressure, as #10
+  appears to; leaves gain-bound tests byte-identical to v12 at the ranking level (cost term
+  is exactly 0.0 when the gate is off). Could hurt tests that are budget-pressed at the EDF
+  start yet still gain-dominated, where v12's ranking was better.
+- Risk: EDF pressure is a proxy, not the judge's cost structure. Our cost-dominated edge
+  instance has EDF pressure 0.45 even though B is tight vs the Smith order, so the gate can
+  UNDER-trigger exactly on cost-bound families; conversely narrow-interval/forced-order
+  instances sit at pressure 1.0 where topSucc moves are mostly invalid anyway (neutral).
+  Threshold 0.90 is arbitrary; #10's actual EDF pressure is unknown.
+- [LOCAL] patch incident (recorded for honesty): the first v14 attempt patched keeper v12
+  as if it were v13, failed on the missing costTerm line before writing, so solution_v14.cpp
+  was momentarily a pure v12 copy and the first validation pass was against v12, not this
+  change. v14 was then rebuilt from v13 with the bool gate and revalidated from scratch.
+- [LOCAL] final file: compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh
+  PASS — sample1 14.0714859355 / sample2 0.1836316438 exact, all tests/edge/*.in valid
+  (including N=1, N=2 tight, forced, dense DAG, 900-edge DAG), max runtime 4204ms. Gate
+  measured on local instances: sample1 0.753 OFF, sample2 0.997 ON, edge_dense_dag 0.980 ON,
+  edge_forced 1.000 ON, edge_n2_tight 1.000 ON, edge_tight_cost 0.450 OFF, edge_wide_dag
+  0.950 ON, syn1_mixed60 0.499 OFF, syn5_cost120 0.872 OFF. Local points not recorded as
+  results. No change to the delta engine (verified exact on v12; v14 only changes topSucc).
+- [CF]: not measured. Awaiting submission; keeper v12 (863.8436 [CF]) stands until then.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -233,9 +267,11 @@ Notes
   still absent, so local scores remain non-ranking per policy.
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- [CF] status: v2, v6, v8, v9, v10, v11, v12 pasted (25/25 OK each). Totals: v12 863.8436
-  (CURRENT KEEPER) > v11 862.8232 > v2 861.4443 > v10 860.7725 > v9 859.4796 > v6 858.0665 >
-  v8 857.4250. Sole pending candidate: v13 (awaiting CF). Keeper improved twice in a row
-  (v11: no reversals; v12: directed moves).
+- [CF] status: v2, v6, v8, v9, v10, v11, v12, v13 pasted (25/25 OK each). Totals: v12
+  863.8436 (CURRENT KEEPER) > v13 862.9541 > v11 862.8232 > v2 861.4443 > v10 860.7725 >
+  v9 859.4796 > v6 858.0665 > v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82
+  (no reversals) -> v12 863.84 (directed moves). v13 (cost-aware ranking) regressed overall
+  while fixing its target test (#10), pointing to budget-pressure gating as the next lever.
+  Sole pending candidate: v14 (budget-gated version of v13's term, awaiting CF).
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.

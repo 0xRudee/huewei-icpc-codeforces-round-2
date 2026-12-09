@@ -3,24 +3,37 @@ Agent workflow
 
 You are improving a heuristic solver. Work in short, measured iterations. Never guess whether a change helped: measure it.
 
-EVALUATION POLICY (replaces any conflicting text in this file; set by the human 2026-12-09)
+EVALUATION POLICY (replaces any conflicting text in this file; updated 2026-12-09)
 The only scores that exist are Codeforces submission results. The human submits and pastes
 per-test results into docs/results/<version>_cf.txt.
-Local tools are for correctness ONLY: validity (permutation, precedence, position
-intervals, budget; statement-exact checker), runtime/memory (internal 4.2s, hard 5s,
-256MB), sample regressions (sample1 -> ~14.07149, sample2 -> ~0.18363), and edge cases
-(N=1, tiny N, very tight budget, dense precedence, narrow intervals).
-- Never use a local score to rank, tune, accept or reject heuristics. Do not build
-  synthetic suites to get a "signal"; without the real instances there is none.
-- Record in docs/EXPERIMENTS.md ONLY: [CF] per-test points pasted by the human, and
-  [LOCAL] validity / runtime / sample-check outcomes. Local scores are not results.
+
+HOW THE OFFICIAL local_scorer IS USED (per the statement)
+- The statement ships the scorer source at files/local_scorer.cpp and documents exactly:
+  compile g++ -O2 -std=c++17 files/local_scorer.cpp -o local_scorer, run
+  ./local_scorer INSTANCE OUTPUT -> validity, cost, gain, risk, points (10 decimals).
+- It is the EXACT judge scoring function for any instance file we possess. The statement
+  provides only the two sample instances; the 25 preliminary / 100 final instances are
+  hidden. Therefore the scorer is authoritative for validity + exact points on available
+  instances, but it CANNOT rank heuristics for the hidden testset. Local points are never
+  recorded as results and never used to accept/reject a heuristic.
+- Legitimate uses (all correctness-oriented):
+  a) authoritative validity gate: every candidate output on samples + tests/edge/*.in
+     (N=1, tiny N, tight budget, dense precedence, narrow intervals, forced order);
+     scripts/validate.sh does this and fails on any invalid output or sample mismatch;
+  b) sample regression: sample1 must give exactly 14.0714859355, sample2 0.1836316438;
+  c) runtime/memory: internal 4.2s, hard 5s, 256MB;
+  d) internal-evaluator cross-check: compile a diagnostic copy with -DDELTA_CHECK to
+     confirm the solver's incremental (G,E,Cost) equals a full recomputation, i.e. the
+     search really optimizes the objective the scorer computes (done for keeper v12:
+     zero drift on all edge instances);
+  e) exact scoring for any later official instance files (if the contest ever provides them).
 - Never invent or back-fill [CF] numbers. Missing number = "not measured".
-- Work by candidate: one change, validate + time locally, write hypothesis / families
-  helped-or-hurt / risk in EXPERIMENTS.md, hand the human ONE candidate, wait for [CF]
-  before building on it. Keep CF submission count in mind.
-- Keeper = best [CF] total with no invalid tests. v2 stays keeper until a [CF] beats it.
-- Choose what to build by problem-structure reasoning and pasted [CF] per-test results.
-- If the next step needs real scores, STOP and ask the human to submit.
+- Work by candidate: one change, validate with scripts/validate.sh, write hypothesis /
+  families helped-or-hurt / risk in EXPERIMENTS.md, submit, wait for [CF] before building
+  on it. Keep the CF submission count in mind.
+- Keeper = best [CF] total with no invalid tests. Current keeper: v12 (863.8436 [CF]).
+- If the next step needs real scores, STOP and ask the human to submit / paste.
+
 0. Setup (once)
 g++ -O2 -std=c++17 files/local_scorer.cpp -o local_scorer
 Put contest instances in tests/ as tests/NN.in.
