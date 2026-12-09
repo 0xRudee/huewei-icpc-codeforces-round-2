@@ -26,7 +26,8 @@ v12	2026-12-09	v11 + directed successor-insert moves (~30%)	863.8436 [CF] (mean 
 v13	2026-12-09	v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/B)	862.9541 [CF] (mean 34.5182, max 4109ms)	25/25 OK [CF]	BELOW keeper v12 by 0.8894 — not promoted; hypothesis partially confirmed (#10 +0.4444)
 v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	863.8509 [CF] (mean 34.5540, max 4187ms)	25/25 OK [CF]	NEW KEEPER by +0.0073 vs v12 — statistically a tie (<1 point = timing noise); #10 +0.5758 confirms the gate kept v13's targeted gain
 v15	2026-12-09	keeper v14 + CPU-time budget (clock(), 4.2s CPU instead of 4.2s wall) — timer only, no heuristic change	861.2024 [CF] (mean 34.4481, max 4187ms)	25/25 OK [CF]	BELOW keeper v14 by 2.6485 — not promoted; clock() did NOT lengthen judge-reported runs (min still 1921ms), so it is not usable as a CPU meter there
-v16	2026-12-09	keeper v14 + CPU budget via getrusage(RUSAGE_SELF) user+sys instead of clock() — timer diagnostic, no heuristic change	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v16	2026-12-09	keeper v14 + CPU budget via getrusage(RUSAGE_SELF) user+sys instead of clock()	COMPILE ERROR on CF (sys/resource.h missing)	not run	WITHDRAWN — violates standard-library-only rule; never executed on judge
+v17	2026-12-09	keeper v14 + fix directed successor-insert when y is before x (off-by-one window; creates the intended x->y adjacency)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
 
 Template for new entries
 ### vN — short title
@@ -332,7 +333,35 @@ Template for new entries
 - [LOCAL] compiles clean; scripts/validate.sh PASS; wall ~4.23s, CPU ~4.19s. Contention
   test (taskset core 0 shared with a busy loop): wall 8.47s, user+sys 4.19s, sample still
   exact — the CPU budget mechanism works locally. No heuristic or delta-engine change.
-- [CF]: not measured. Keeper v14 (863.8509 [CF]) stands until then.
+- [CF]: COMPILE ERROR. Judge toolchain does not provide sys/resource.h (G++ fatal error
+  at include). This violates the project's standard-library-only rule, so v16 is withdrawn
+  and was never run. No score exists. Lesson: POSIX headers are not allowed; the C++
+  standard library has no process-CPU clock (clock() is the only candidate and v15 proved
+  it ineffective here), so the timing lever is CLOSED. Keeper v14 stands.
+
+### v17 — fix the directed successor-insert window on keeper v14 (SOLE PENDING CANDIDATE)
+- Bug found while re-deriving the move: the directed branch picks anchor x at position
+  dest-1 and successor y, then builds the window. When y is BEFORE x (p < dest), the old
+  code used window [ordA[p+1..dest], y], which after removing y places it AFTER x's old
+  successor z=ordA[dest], not after x. So for roughly half of all directed proposals the
+  targeted x->y adjacency was never created; the move degenerated into "insert y after z".
+  The p > dest branch already produced the correct adjacency.
+- Fix: window [ordA[p+1..dest-1], y, ordA[dest]] — x ends at dest-2, y at dest-1 (x->y
+  adjacent), z stays at dest (y->z). This is the one change.
+- Hypothesis: the directed lever was validated on [CF] (v12 +1.02 vs v11) despite wasting
+  ~half its proposals; making every directed proposal actually create the high-score
+  adjacency should increase its yield (more accepted improving moves), improving G/E.
+- Expected to help / hurt: should help families where high-S directed transitions matter
+  (asymmetric gain/risk matrices); neutral where directed moves are mostly invalid
+  (forced/narrow intervals); could hurt if the accidental "insert after z" behaviour was
+  providing useful two-edge exploration, or if the now-greedier directed proposals reduce
+  diversity. Directed share and ranking are unchanged, so the risk is bounded.
+- Risk: moderate. It is a mechanical window fix, not a new heuristic; validity is checked
+  by the same generic window validation. No effect on delta engine or timer.
+- [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh PASS; samples
+  exact (14.0714859355 / 0.1836316438); all tests/edge/*.in valid; max wall 4208ms.
+  No local scores used for ranking.
+- [CF]: not measured. Awaiting submission; keeper v14 (863.8509 [CF]) stands until then.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -347,10 +376,11 @@ Notes
   v9 859.4796 > v6 858.0665 > v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82
   (no reversals) -> v12 863.84 (directed moves). v13 (cost-aware ranking) regressed overall
   while fixing its target test (#10), pointing to budget-pressure gating as the next lever.
-  v14 863.8509 is keeper (statistical tie with v12). Sole pending candidate: v16 (getrusage
-  CPU budget diagnostic, awaits CF). Measurement policy note (revised 2026-12-09): two runs
-  of near-identical code differ by ~2.6 total, so single-run total differences below ~2.5
-  points are not reliable evidence. Judge-reported ms is not a trustworthy work proxy
-  either (v15's clock()-based CPU budget still reported 1921-4187ms).
+  v14 863.8509 is keeper (statistical tie with v12). v16 withdrawn (cannot compile:
+  POSIX header). Sole pending candidate: v17 (directed-insert off-by-one fix, awaits CF).
+  Measurement policy note (revised 2026-12-09): two runs of near-identical code differ by
+  ~2.6 total, so single-run total differences below ~2.5 points are not reliable evidence.
+  Judge-reported ms is not a trustworthy work proxy either (v15's clock()-based CPU budget
+  still reported 1921-4187ms).
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
