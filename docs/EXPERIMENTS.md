@@ -6,7 +6,8 @@ submission results pasted by the human into docs/results/<version>_cf.txt, recor
 as [CF]. Local runs are recorded ONLY as [LOCAL] validity / runtime / sample-check
 outcomes — local scores are never recorded as results and never rank heuristics.
 Missing numbers are written "not measured" (never invented or back-filled).
-docs/results/ does not exist yet: no [CF] paste has been received so far.
+Received so far: docs/results/v6_cf.txt and docs/results/v8_cf.txt (25 tests each).
+v2_cf.txt still missing, so the v2 [CF] total is still "not measured" on record.
 
 Version	Date	Change	[CF] total	[CF] valid	Decision
 v1	2026-12-09	EDF init -> SA on cost until feasible -> SA on log-score (hard budget); insert+swap moves; full O(N) re-eval; fixed temp 3e-3..1e-5	not measured (awaiting docs/results/v1_cf.txt)	not measured	Superseded by v2 (keeper, below)
@@ -14,9 +15,9 @@ v2	2026-12-09	Window incremental eval; segment move/reversal; calibrated temp; b
 v3	2026-12-09	v2 + reheating cycles restart-from-best	not measured (not submitted)	not measured	Parked, unsubmitted
 v4	2026-12-09	v2 + directed successor-insert moves (top-K by S - lambda*R)	not measured (not submitted)	not measured	Parked, unsubmitted
 v5	2026-12-09	v2 + deterministic insert/swap polish (distance <=24, first-improvement)	not measured (not submitted)	not measured	Parked, unsubmitted
-v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-objective improvement) + polish	not measured (not submitted)	not measured	SOLE PENDING CANDIDATE, awaiting human CF submission
+v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-objective improvement) + polish	858.0665 [CF] (mean 34.3227, max 3484ms)	25/25 OK [CF]	Submitted by human; beats v8 head-to-head, keeper still v2 pending v2_cf.txt
 v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measured	Parked, unsubmitted
-v8	2026-12-09	v6 + diversified random-EDF restart basin	not measured (not submitted)	not measured	Parked, unsubmitted
+v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
 
 Template for new entries
 ### vN — short title
@@ -88,9 +89,12 @@ Template for new entries
   may conservatively miss some true improvements — safe direction.
 - [LOCAL] sample1/sample2 valid, match statement targets; runtime ~3.3-3.5s (<=4.2s internal
   target); N=1 early return inherited from v2. Validity/runtime only — no local score recorded.
-- [CF]: not measured (not submitted yet). NEXT STEP: human submits solutions/solution_v6.cpp
-  and pastes per-test results to docs/results/v6_cf.txt. v2 stays keeper until that [CF]
-  total beats the [CF] v2 total (once pasted) with no invalid tests.
+- [CF] (docs/results/v6_cf.txt, pasted by human): total 858.0665, mean 34.3227,
+  max 3484ms, 25/25 OK. Head-to-head vs v8 [CF]: +0.6415 total (v6 better on 14 tests,
+  worse on 10, identical on #20); worst v6 deficits vs v8 were outweighed by gains on
+  #15 (+0.6199) and #6 (+0.6154) in v6's favour.
+- Decision: v6 > v8 on [CF], but v2 remains KEEPER: v2_cf.txt has not been pasted, so no
+  [CF] total on record beats the keeper's. Paste v2_cf.txt to settle keeper formally.
 
 ### v7 — SA-burst/DP outer loop (parked, not a candidate)
 - Hypothesis: alternating short SA reheat bursts with DP/polish uses time left over after
@@ -107,10 +111,14 @@ Template for new entries
   by splitting the anneal budget across two basins.
 - Risk: first basin gets roughly half the annealing time.
 - [LOCAL] sample1/sample2 valid, match statement targets; runtime within 4.2s internal limit.
-- [CF]: not measured (not submitted).
+- [CF] (docs/results/v8_cf.txt, pasted by human): total 857.4250, mean 34.2970,
+  max 3546ms, 25/25 OK. Below v6 [CF] by 0.6415 total (better on 10 tests, worse on 14,
+  identical on #20; worst regressions vs v6: #15 -0.6199, #6 -0.6154, #25 -0.2758).
+- Decision: parked. The diversified restart did not pay for its split anneal budget on the
+  preliminary [CF] set (difference is small; treat <~1-2 points total as near-noise).
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- BLOCKER: without [CF] pastes (docs/results/) there are no scores to choose by. The next
-  step is the human submitting the sole pending candidate, v6.
+- [CF] status: v6 and v8 pasted (both 25/25 OK, totals above). v2_cf.txt still not pasted,
+  so the keeper question (v2 vs v6) is formally open until that file arrives; v6 leads v8.
