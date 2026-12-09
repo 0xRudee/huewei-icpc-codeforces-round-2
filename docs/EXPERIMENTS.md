@@ -20,7 +20,7 @@ v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-ob
 v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measured	Parked, unsubmitted
 v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
 v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	859.4796 [CF] (mean 34.3792, max 3843ms)	25/25 OK [CF]	Submitted by human; beats v6/v8 [CF] but BELOW keeper v2 by 1.9646 — not promoted
-v10	2026-12-09	keeper v2 + precedence-chain block moves (~15% of proposals)	not measured	not measured	SOLE PENDING CANDIDATE, awaiting human CF submission
+v10	2026-12-09	keeper v2 + precedence-chain block moves (~15% of proposals)	860.7725 [CF] (mean 34.4309, max 4187ms)	25/25 OK [CF]	Submitted by human; closest challenger yet but BELOW keeper v2 by 0.6718 — not promoted
 
 Template for new entries
 ### vN — short title
@@ -162,11 +162,16 @@ Template for new entries
   statement targets (~14.07149 / ~0.18363); N=1 outputs "1"; sample1 runtime 4.20s (same
   profile as keeper v2, at the 4.2s internal limit); one synthetic smoke instance valid.
   No local scores used or recorded.
-- [CF]: not measured. NEXT STEP: human submits solutions/solution_v10.cpp and pastes
-  per-test results to docs/results/v10_cf.txt. Keeper v2 (861.4443 [CF]) stands until beaten.
+- [CF] (docs/results/v10_cf.txt, pasted by human): total 860.7725, mean 34.4309,
+  max 4187ms, 25/25 OK. Vs keeper v2: -0.6718 (11 better / 13 worse / 1 identical #20;
+  worst vs v2: #14 -0.4477, #6 -0.3609, #10 -0.3538; best vs v2: #24 +0.4582, #16 +0.3196).
+  Vs v9: +1.2929. Closest challenger so far, but a sub-1-point single-run margin is
+  within plausible run-to-run timing variance.
+- Decision: NOT promoted (does not beat keeper's [CF] total). Keeper remains v2. Parked;
+  chain moves neither clearly help nor clearly hurt at 15% proposal share on this set.
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- [CF] status: v2, v6, v8, v9 pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
-  v9 859.4796 > v6 858.0665 > v8 857.4250. Sole pending candidate: v10 (awaiting CF).
+- [CF] status: v2, v6, v8, v9, v10 pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
+  v10 860.7725 > v9 859.4796 > v6 858.0665 > v8 857.4250. No challenger beats the keeper yet.
