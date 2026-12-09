@@ -34,7 +34,7 @@ v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit valida
 v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	885.7172 [CF] (mean 35.4287, max 4093ms)	25/25 OK [CF]	NEW KEEPER by +0.3560 vs v20 (13 better / 12 worse) — INSIDE the ~2.6 noise floor; kept only because it ties/betters v20 with less time and memory, not as evidence the bundle raised search quality
 v22	2026-12-09	keeper v21 + directed-candidate retry: walk the rest of the same top-K succ/pred list instead of discarding the proposal at the first blocked candidate	884.2511 [CF] (mean 35.3700, max 4187ms)	25/25 OK [CF]	BELOW keeper v21 by 1.4661 (8 better / 16 worse / 1 same) — not promoted; also below v20 by 1.1101. Retry raises valid directed proposals but the lost generic proposals are worth more; move-mix shift toward directed is rejected
 v23	2026-12-09	keeper v21 + two-stage cooling: keep the v21 fast cool down to T/avg=0.05, then slow 0.05->0.02 tail (mode 1 only)	886.5801 [CF] (mean 35.4632, max 4203ms)	25/25 OK [CF]	NEW KEEPER by +0.8629 vs v21 (15 better / 9 worse / 1 same) — inside the ~2.6 noise floor but positive; kept by total. Extends the v21 instrumentation finding that the sub-0.02 tail is frozen
-v24	2026-12-09	keeper v23 + restart-from-best at frac 0.80: reset to the best feasible order and re-anneal 0.05->0.02 over the last 20% of mode 1	not measured (pending CF)	not measured	PENDING CANDIDATE — local gate PASS; restart fires at 0.8000, post-restart objective equals the stored best (no decrease), second pass logs 3/23/5 new bests on hard2/syn6/hard5; awaits human CF submission
+v24	2026-12-09	keeper v23 + restart-from-best at frac 0.80: reset to the best feasible order and re-anneal 0.05->0.02 over the last 20% of mode 1	885.5814 [CF] (mean 35.4233, max 4187ms)	25/25 OK [CF]	BELOW keeper v23 by 0.9988 (11 better / 13 worse / 1 same) — not promoted; also -0.1359 vs v21. Restart cancels v23's tail gain, so the last 20% is doing fine polishing that the 0.05 reheat destroys; restarts rejected
 
 Template for new entries
 ### vN — short title
@@ -622,10 +622,16 @@ Template for new entries
   restart triggers at frac=0.8000 on hard2/syn6/hard5; post-restart curF equals the stored
   bestObj to ~1e-8 (summation order), no decrease; the second pass records 3/23/5 new
   bests respectively. No local scores used to rank/tune.
-- [CF]: not measured. Awaiting docs/results/v24_cf.txt. Keeper v23 (886.5801 [CF]) stands
-  until then; if v24 is worse, v23 must be the final submission (only the last submission
-  counts for system testing).
-- Decision: PENDING CANDIDATE (not promoted). Promote only on a [CF] total with 25/25 OK.
+- [CF] (docs/results/v24_cf.txt, pasted by human): total 885.5814, mean 35.4233,
+  max 4187ms, 25/25 OK. Vs keeper v23: -0.9988 (11 better / 13 worse / 1 identical #20;
+  worst #3 -0.7955, #6 -0.2992, #2 -0.1895, #17 -0.1236, #19 -0.1085; best #14 +0.2250,
+  #15 +0.1259, #1 +0.1253, #16 +0.0809). Vs v21: -0.1359 (14 better / 10 worse / 1 same).
+  Interpretation: the restart cancels v23's tail gain almost exactly. The last 20% is not
+  dead on the CF set — it is where the v23 knee does its fine polishing, and the 0.05
+  reheat plus state reset destroys that. Consistent with the earlier v3/v8 restart
+  rejections.
+- Decision: NOT PROMOTED (885.5814 [CF]). Keeper remains v23 (886.5801 [CF]). The
+  restart-from-best mechanism is rejected in this form.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -636,9 +642,9 @@ Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
 - [CF] status: v2, v6, v8, v9, v10, v11, v12, v13, v14, v15, v17, v18, v19, v20, v21,
-  v22, v23 pasted (25/25 OK each; v16 compile error, never ran). Totals: v23 886.5801
-  (CURRENT KEEPER) > v21 885.7172 > v20 885.3612 > v22 884.2511 > v19 879.2360 >
-  v18 876.0219 > v17 870.4996 > v14 863.8509 > v12 863.8436 > v13 862.9541 >
+  v22, v23, v24 pasted (25/25 OK each; v16 compile error, never ran). Totals: v23
+  886.5801 (CURRENT KEEPER) > v21 885.7172 > v24 885.5814 > v20 885.3612 > v22 884.2511 >
+  v19 879.2360 > v18 876.0219 > v17 870.4996 > v14 863.8509 > v12 863.8436 > v13 862.9541 >
   v11 862.8232 > v2 861.4443 > v15 861.2024 > v10 860.7725 > v9 859.4796 > v6 858.0665 >
   v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82 (no reversals) -> v12 863.84
   (directed moves) -> v17 870.50 (directed window bug fix) -> v18 876.02 (predecessor
@@ -649,8 +655,8 @@ Notes
   amounts that the noise policy treats as inconclusive.
   Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
   differences below ~2.5 points are treated as inconclusive.
-  Pending candidate: v24 (restart-from-best at frac 0.80; local gate PASS, restart fires
-  at 0.8000 with no best decrease, 3/23/5 new bests in the second pass on hard2/syn6/
-  hard5). Keeper v23 (886.5801 [CF]). v22 (directed retry) rejected at 884.2511 [CF].
+  Pending candidate: none. Keeper v23 (886.5801 [CF]). v22 (directed retry) rejected at
+  884.2511 [CF]; v24 (restart-from-best) rejected at 885.5814 [CF], confirming the last
+  20% carries fine polishing and must not be reheated or restarted.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.

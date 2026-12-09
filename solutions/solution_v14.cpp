@@ -346,3 +346,4 @@ int main() {
     for (int k = 0; k < n; k++) printf("%d%c", out[k] + 1, k + 1 < n ? ' ' : '\n');
     return 0;
 }
+ 
