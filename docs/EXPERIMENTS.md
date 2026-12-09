@@ -27,7 +27,8 @@ v13	2026-12-09	v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/
 v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	863.8509 [CF] (mean 34.5540, max 4187ms)	25/25 OK [CF]	NEW KEEPER by +0.0073 vs v12 — statistically a tie (<1 point = timing noise); #10 +0.5758 confirms the gate kept v13's targeted gain
 v15	2026-12-09	keeper v14 + CPU-time budget (clock(), 4.2s CPU instead of 4.2s wall) — timer only, no heuristic change	861.2024 [CF] (mean 34.4481, max 4187ms)	25/25 OK [CF]	BELOW keeper v14 by 2.6485 — not promoted; clock() did NOT lengthen judge-reported runs (min still 1921ms), so it is not usable as a CPU meter there
 v16	2026-12-09	keeper v14 + CPU budget via getrusage(RUSAGE_SELF) user+sys instead of clock()	COMPILE ERROR on CF (sys/resource.h missing)	not run	WITHDRAWN — violates standard-library-only rule; never executed on judge
-v17	2026-12-09	keeper v14 + fix directed successor-insert when y is before x (off-by-one window; creates the intended x->y adjacency)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v17	2026-12-09	v14 + fix directed successor-insert when y is before x (off-by-one window)	870.4996 [CF] (mean 34.8200, max 4015ms)	25/25 OK [CF]	NEW KEEPER — +6.6487 vs v14 (21 better / 3 worse / 1 same), far above noise; bug-fix hypothesis confirmed
+v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementary to successor-insert)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
 
 Template for new entries
 ### vN — short title
@@ -361,7 +362,35 @@ Template for new entries
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh PASS; samples
   exact (14.0714859355 / 0.1836316438); all tests/edge/*.in valid; max wall 4208ms.
   No local scores used for ranking.
-- [CF]: not measured. Awaiting submission; keeper v14 (863.8509 [CF]) stands until then.
+- [CF] (docs/results/v17_cf.txt, pasted by human): total 870.4996, mean 34.8200,
+  max 4015ms, 25/25 OK. Vs keeper v14: +6.6487 (21 better / 3 worse / 1 identical;
+  worst #17 -0.2011, #24 -0.1200, #5 -0.0257). Best gains #23 +1.0550, #10 +1.0112,
+  #19 +0.8673, #6 +0.6242, #2 +0.6051. HYPOTHESIS CONFIRMED and far above the ~2.6
+  run-to-run noise floor: the off-by-one window fix made the validated directed lever
+  actually create its target adjacency. This is the largest single improvement since
+  v11, and the first one that is statistically unambiguous.
+- Decision: PROMOTED TO KEEPER (870.4996 [CF]). The directed-insert family is now the
+  dominant lever; next candidate extends it to the inbound side.
+
+### v18 — directed predecessor inserts on keeper v17 (SOLE PENDING CANDIDATE)
+- Motivation: v17 showed that creating the intended directed adjacency is powerful
+  (+6.65). The existing move targets outbound edges (pick x, insert a top successor y
+  after x). The symmetric neighborhood is untapped: pick y, insert a top predecessor x
+  immediately before y (so the new adjacency is x->y, chosen for y's inbound quality).
+- Implementation: build topPred[y] with the same score as topSucc, i.e.
+  S[x][y] - lam*R[x][y] - (budget-gated) lam*O_x*pin_y/B, K=8. New branch with 15% of
+  proposals; successor-insert keeps its 30% share, generic moves take the remainder
+  (55%: insert-type 35.75%, swap 11%, or-opt 8.25%). Window rules: if x before y
+  (p<j), new window [ordA[p+1..j-1], x, y]; if x after y (p>j), [x, ordA[j..p-1]];
+  no-op when x is already immediately before y. Generic validation/deltas unchanged.
+- Expected to help / hurt: should help asymmetric gain/risk families where good inbound
+  edges are harder for the outbound move to find (it samples x uniformly); neutral on
+  forced/narrow instances; may hurt if the 15% taken from generic exploration was worth
+  more than the extra directed proposals (risk bounded, move mix still 55% generic).
+- Risk: moderate. New move type can create different local optima; validity remains
+  guaranteed by the generic window validator. No timer/delta-engine change.
+- [LOCAL] pending: compile + validate.sh will be run before submission.
+- [CF]: not measured. Keeper v17 (870.4996 [CF]) stands until then.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -376,11 +405,9 @@ Notes
   v9 859.4796 > v6 858.0665 > v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82
   (no reversals) -> v12 863.84 (directed moves). v13 (cost-aware ranking) regressed overall
   while fixing its target test (#10), pointing to budget-pressure gating as the next lever.
-  v14 863.8509 is keeper (statistical tie with v12). v16 withdrawn (cannot compile:
-  POSIX header). Sole pending candidate: v17 (directed-insert off-by-one fix, awaits CF).
-  Measurement policy note (revised 2026-12-09): two runs of near-identical code differ by
-  ~2.6 total, so single-run total differences below ~2.5 points are not reliable evidence.
-  Judge-reported ms is not a trustworthy work proxy either (v15's clock()-based CPU budget
-  still reported 1921-4187ms).
+  v17 870.4996 is CURRENT KEEPER (bug fix in directed insert; +6.65 vs v14, above noise).
+  Sole pending candidate: v18 (directed predecessor inserts, awaits CF). Noise policy:
+  two runs of near-identical code differed by ~2.6 total, so single-run total differences
+  below ~2.5 points are treated as inconclusive; v17's +6.65 clears that bar clearly.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
