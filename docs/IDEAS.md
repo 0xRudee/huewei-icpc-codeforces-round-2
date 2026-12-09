@@ -25,9 +25,9 @@ D. Structure exploitation
 [ ] Greedy-construct start: high-S, low-R next-hop selection with feasibility lookahead, replacing EDF-only start.
 [ ] Beam search over positions (state = placed set impossible for N=500; use as local refinement on windows of ~10-12 with DP).
 [ ] Window DP: optimal reorder of a small window (size 8-10) under precedence/interval/budget constraints.
-[ ] Precompute for each agent the top-K best successors by (S - lambda*R) to focus move proposals.
+[x] Precompute for each agent the top-K best successors/predecessors by (S - lambda*R) (v12/v17/v18 keepers; v19 adds DAG+interval feasibility filtering).
 E. Engineering
-[ ] Faster RNG / avoid exp in hot loop (precompute threshold: accept iff delta > temp * log(u)).
+[x] Faster RNG / avoid exp in hot loop / O(1) incremental deltas & zero-copy validation (v20: O(1) boundary S/R + prefO/prefPin deltas, early-exit validation, -25 exp guard).
 [ ] Cache-friendly matrix layout (float instead of double, or S and R interleaved) — measure first.
 [ ] Keep -DDEBUG stats and a scripts/run_all.sh that outputs a markdown table.
 Rejected / dead ends

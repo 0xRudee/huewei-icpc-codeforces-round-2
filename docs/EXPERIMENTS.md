@@ -28,7 +28,9 @@ v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF cur
 v15	2026-12-09	keeper v14 + CPU-time budget (clock(), 4.2s CPU instead of 4.2s wall) — timer only, no heuristic change	861.2024 [CF] (mean 34.4481, max 4187ms)	25/25 OK [CF]	BELOW keeper v14 by 2.6485 — not promoted; clock() did NOT lengthen judge-reported runs (min still 1921ms), so it is not usable as a CPU meter there
 v16	2026-12-09	keeper v14 + CPU budget via getrusage(RUSAGE_SELF) user+sys instead of clock()	COMPILE ERROR on CF (sys/resource.h missing)	not run	WITHDRAWN — violates standard-library-only rule; never executed on judge
 v17	2026-12-09	v14 + fix directed successor-insert when y is before x (off-by-one window)	870.4996 [CF] (mean 34.8200, max 4015ms)	25/25 OK [CF]	NEW KEEPER — +6.6487 vs v14 (21 better / 3 worse / 1 same), far above noise; bug-fix hypothesis confirmed
-v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementary to successor-insert)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementary to successor-insert)	876.0219 [CF] (mean 35.0409, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +5.5223 vs v17 (18 better / 6 worse / 1 same), far above noise; inbound directed moves confirmed
+v19	2026-12-09	keeper v18 + feasibility-filtered topSucc/topPred (DAG reachability + propagated intervals)	879.2360 [CF] (mean 35.1694, max 4125ms)	25/25 OK [CF]	NEW KEEPER — +3.2141 vs v18 (14 better / 10 worse / 1 same), clears noise floor; filtering out impossible directed edges pays off
+v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit validation, fast exp guard	885.3612 [CF] (mean 35.4144, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +6.1252 vs v19 (21 better / 4 worse), far above noise; throughput rewrite confirmed
 
 Template for new entries
 ### vN — short title
@@ -372,7 +374,7 @@ Template for new entries
 - Decision: PROMOTED TO KEEPER (870.4996 [CF]). The directed-insert family is now the
   dominant lever; next candidate extends it to the inbound side.
 
-### v18 — directed predecessor inserts on keeper v17 (SOLE PENDING CANDIDATE)
+### v18 — directed predecessor inserts on keeper v17 (KEEPER)
 - Motivation: v17 showed that creating the intended directed adjacency is powerful
   (+6.65). The existing move targets outbound edges (pick x, insert a top successor y
   after x). The symmetric neighborhood is untapped: pick y, insert a top predecessor x
@@ -391,10 +393,84 @@ Template for new entries
   guaranteed by the generic window validator. No timer/delta-engine change.
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh PASS;
   samples exact (14.0714859355 / 0.1836316438); all tests/edge/*.in valid; max wall
-  4204ms. Independent window simulation over 20,000 random cases: predecessor move
+  4204ms (re-verified 4208ms). Independent window simulation over 20,000 random cases: predecessor move
   creates the intended x->y adjacency 15,068/15,068 times (0 misses), including the
   p<j and p>j branches. No local scores used for ranking.
-- [CF]: not measured. Keeper v17 (870.4996 [CF]) stands until then.
+- [CF] (docs/results/v18_cf.txt, pasted by human): total 876.0219, mean 35.0409,
+  max 4171ms, 25/25 OK. Vs keeper v17: +5.5223 (18 better / 6 worse / 1 identical #20;
+  worst vs v17: #3 -0.5045, #12 -0.2034, #1 -0.1277 [1140ms preempted]). Best gains:
+  #23 +1.2187, #10 +1.1867, #15 +0.7633, #6 +0.5922, #4 +0.4187. HYPOTHESIS CONFIRMED
+  well above the ~2.6 run-to-run noise floor: inbound directed moves added +5.52 on top
+  of v17's +6.65 (+12.17 combined over v14).
+- Decision: PROMOTED TO KEEPER (876.0219 [CF]).
+
+### v19 — feasibility-filtered topSucc/topPred on keeper v18 (KEEPER)
+- Hypothesis: in v18, 60-82% of topSucc/topPred slots on synthetic/hard DAG+interval
+  instances were permanently impossible (y ancestor of x, intermediate DAG node strictly
+  between x and y, or disjoint [lo[x]+1, hi[x]+1] vs [lo[y], hi[y]]), causing ~95%
+  validation failures on directed proposals and leaving ~15-20% of agents with zero
+  valid directed partners. Filtering topSucc[x] and topPred[y] to adjacency-feasible
+  pairs (adjOk[x][y] via DAG reachability + propagated intervals, plus per-node empty()
+  guards in tryMove) increases valid directed proposals ~4-11x while preserving all
+  genuinely reachable adjacencies.
+- Change: propagate lo[]/hi[] across the DAG once at startup, precompute reach/reachRev
+  bitsets and adjOk[x][y], build topSucc[x]/topPred[y] only over adjOk[x][y]==true, and
+  check vec.empty() on the chosen anchor instead of !topPred[0].empty()/!topSucc[0].empty().
+- Expected to help / hurt: should help instances with non-trivial DAGs and/or position
+  intervals (fewer wasted directed draws, more reachable high-S/low-R adjacencies);
+  neutral when M=0 and intervals are [1,N] (adjOk is all pairs x!=y) or on forced orders
+  (unique valid order). Low risk of hurt if the higher effective share of valid directed
+  moves (~45-58% of valid moves vs ~14% in v18) reduces generic exploration slightly.
+- Risk: low. Soundness verified on 500 random DAG+interval instances (26,446/26,446
+  true adjacent pairs preserved). Startup prep (incl. input parse) is ~96ms at N=500.
+- [LOCAL] compiles clean with -O2 -std=c++17 -Wall -Wextra and -std=c++20 -Wall -Wextra;
+  scripts/validate.sh PASS (8/8 valid; sample1 14.0714859355, sample2 0.1836316438; max
+  4208ms); N=400 (hard2) and N=500 (syn6) valid under ./local_scorer; incremental delta
+  cross-check against setState shows zero drift across all edge cases + N=500.
+  Diagnostic 1s move stats on hard1..6 & syn6: valid directed proposals jumped 3.7-11.4x
+  (e.g. hard1 topSucc 4.9% -> 28.7%, topPred 4.8% -> 28.2%). No local scores used to rank.
+- [CF] (docs/results/v19_cf.txt, pasted by human): total 879.2360, mean 35.1694,
+  max 4125ms, 25/25 OK. Vs keeper v18: +3.2141 (14 better / 10 worse / 1 identical #20;
+  worst vs v18: #10 -0.3124, #23 -0.1426, #4 -0.1336). Best gains: #1 +0.6496 [v18 was
+  1140ms], #22 +0.4226, #14 +0.4203, #18 +0.4125, #17 +0.4020, #3 +0.3991. HYPOTHESIS
+  CONFIRMED above the ~2.6 noise floor (+15.39 total since v14!).
+- Decision: PROMOTED TO KEEPER (879.2360 [CF]).
+
+### v20 — O(1) deltas, zero-copy early-exit validation, and fast exp guard on keeper v19 (KEEPER)
+- Hypothesis: profiling v19 on hard1..6 and syn6 showed ~73% of proposals fail validation
+  (avg failed window 19-87) after copying wbuf, setting/reverting npos across the window,
+  and scanning all preds/succs; and the 96% SA-rejected valid moves still scanned full
+  windows for dC and S/R matrix lookups plus called exp() on deeply negative deltas.
+  Replacing full-window validation/deltas with direction-aware O(deg) checks (only the
+  flipped seg/block pairs), O(1) boundary S/R and prefO/prefPin deltas, deferred array
+  mutation to commitMove(), and an exp cutoff (d * invT > -25) increases evaluation
+  throughput 1.5-2.3x with identical per-iteration search behaviour, giving deeper
+  cooling-tail convergence and resilience to judge preemption (especially at large N).
+- Change: bundled throughput rewrite of tryMove/commitMove (plus prefPin[] and invT
+  exp guard): checkShiftFwd/checkShiftBwd + swap check without wbuf/npos; O(1) dC/dG/dE;
+  memmove/posA/prefO/prefPin updates only in commitMove(). Same heuristic, seed, move
+  mix, and schedules as keeper v19.
+- Expected to help / hurt: should help all families where SA benefits from 1.5-2.3x more
+  iterations, especially large-N (400-500) and preempted runs; neutral on tiny/forced
+  instances. No heuristic downside expected (bit-exact per-iteration equivalence verified).
+- Risk: low. Potential delta/index bug ruled out by bit-exact equivalence and delta checks.
+- [LOCAL] compiles clean with -O2 -std=c++17 -Wall -Wextra and -std=c++20 -Wall -Wextra;
+  scripts/validate.sh PASS (8/8 valid; sample1 14.0714859355, sample2 0.1836316438; max
+  4208ms); hard2_mixed400 (N=400) and syn6_mixed500 (N=500) valid under ./local_scorer;
+  delta cross-check against setState() shows zero drift across all edge, hard1..6, and
+  syn6_mixed500 instances; fixed-50k-iter equivalence test (without -25 guard) matches
+  v19 bit-for-bit on 14/14 instances (samples, edge, hard1..6); 1s throughput vs v19:
+  valid evals/sec +52% on hard1 (1.54M->2.34M), +128% on hard2 (1.33M->3.03M), +75% on
+  hard5 (1.51M->2.64M), +87% on syn6 (1.24M->2.32M). No local scores used to rank.
+- [CF] (docs/results/v20_cf.txt, pasted by human): total 885.3612, mean 35.4144,
+  max 4171ms, 25/25 OK. Vs keeper v19: +6.1252 (21 better / 4 worse; worst #7 -0.0284,
+  #17 -0.0275, #14 -0.0239, #20 -0.0197; best #10 +1.1942, #23 +0.8926, #6 +0.6653,
+  #3 +0.6105, #2 +0.3797). HYPOTHESIS CONFIRMED, far above the ~2.6 noise floor: the
+  throughput rewrite bought real score with no invalid tests. Note the pattern: the
+  gains concentrate on the same hard/cost/risk tests that improved with v17-v19, and
+  the handful of regressions are tiny (<0.03).
+- Decision: PROMOTED TO KEEPER (885.3612 [CF]). No pending candidate yet; next change
+  chosen from this result.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -404,14 +480,15 @@ Notes
   still absent, so local scores remain non-ranking per policy.
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- [CF] status: v2, v6, v8, v9, v10, v11, v12, v13 pasted (25/25 OK each). Totals: v12
-  863.8436 (CURRENT KEEPER) > v13 862.9541 > v11 862.8232 > v2 861.4443 > v10 860.7725 >
-  v9 859.4796 > v6 858.0665 > v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82
-  (no reversals) -> v12 863.84 (directed moves). v13 (cost-aware ranking) regressed overall
-  while fixing its target test (#10), pointing to budget-pressure gating as the next lever.
-  v17 870.4996 is CURRENT KEEPER (bug fix in directed insert; +6.65 vs v14, above noise).
-  Sole pending candidate: v18 (directed predecessor inserts, awaits CF). Noise policy:
-  two runs of near-identical code differed by ~2.6 total, so single-run total differences
-  below ~2.5 points are treated as inconclusive; v17's +6.65 clears that bar clearly.
+- [CF] status: v2, v6, v8, v9, v10, v11, v12, v13, v14, v15, v17, v18, v19, v20 pasted
+  (25/25 OK each; v16 compile error, never ran). Totals: v20 885.3612 (CURRENT KEEPER) >
+  v19 879.2360 > v18 876.0219 > v17 870.4996 > v14 863.8509 > v12 863.8436 > v13 862.9541 >
+  v11 862.8232 > v2 861.4443 > v15 861.2024 > v10 860.7725 > v9 859.4796 > v6 858.0665 >
+  v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82 (no reversals) -> v12 863.84
+  (directed moves) -> v17 870.50 (directed window bug fix) -> v18 876.02 (predecessor
+  inserts) -> v19 879.24 (feasibility-filtered directed lists) -> v20 885.36 (O(1) deltas +
+  zero-copy validation + exp guard). Every keeper step since v17 is above the noise floor.
+  Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
+  differences below ~2.5 points are treated as inconclusive.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
