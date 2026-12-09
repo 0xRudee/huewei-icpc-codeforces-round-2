@@ -329,8 +329,9 @@ Template for new entries
   reported metric is not wall.
 - Risk: TLE if the limit metric is wall; otherwise none. Also treats CPU seconds since
   process start (T0 no longer subtracted), a negligible difference.
-- [LOCAL] compiles clean; scripts/validate.sh PASS; wall ~4.2s, CPU ~4.2s. No heuristic
-  or delta-engine change.
+- [LOCAL] compiles clean; scripts/validate.sh PASS; wall ~4.23s, CPU ~4.19s. Contention
+  test (taskset core 0 shared with a busy loop): wall 8.47s, user+sys 4.19s, sample still
+  exact — the CPU budget mechanism works locally. No heuristic or delta-engine change.
 - [CF]: not measured. Keeper v14 (863.8509 [CF]) stands until then.
 
 Notes
