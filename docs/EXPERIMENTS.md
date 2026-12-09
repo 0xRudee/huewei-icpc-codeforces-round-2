@@ -19,7 +19,7 @@ v5	2026-12-09	v2 + deterministic insert/swap polish (distance <=24, first-improv
 v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-objective improvement) + polish	858.0665 [CF] (mean 34.3227, max 3484ms)	25/25 OK [CF]	Submitted by human; beats v8 head-to-head but BELOW keeper v2 [CF] by 3.3778 — not promoted
 v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measured	Parked, unsubmitted
 v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
-v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	not measured	not measured	SOLE PENDING CANDIDATE, awaiting human CF submission
+v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	859.4796 [CF] (mean 34.3792, max 3843ms)	25/25 OK [CF]	Submitted by human; beats v6/v8 [CF] but BELOW keeper v2 by 1.9646 — not promoted
 
 Template for new entries
 ### vN — short title
@@ -138,11 +138,15 @@ Template for new entries
   statement targets (~14.07149 / ~0.18363); N=1 edge case outputs "1" immediately; sample1
   runtime 3.76s (<=4.2s internal target); one synthetic smoke instance valid. No local
   scores used or recorded.
-- [CF]: not measured. NEXT STEP: human submits solutions/solution_v9.cpp and pastes
-  per-test results to docs/results/v9_cf.txt. Keeper v2 (861.4443 [CF]) stands until beaten.
+- [CF] (docs/results/v9_cf.txt, pasted by human): total 859.4796, mean 34.3792,
+  max 3843ms, 25/25 OK. Vs keeper v2: -1.9646 (14 better / 10 worse / 1 identical #20;
+  worst vs v2: #10 -0.8636, #14 -0.4406, #23 -0.4105). Vs v6: +1.4131 (16/8/1) — extending
+  the anneal recovered ~42% of v6's deficit vs v2, supporting (not proving) the SA-time
+  hypothesis; the remaining deficit is concentrated in #10/#14/#23.
+- Decision: NOT promoted. Keeper remains v2 (861.4443 [CF]). v9 parked.
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- [CF] status: v2, v6, v8 all pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
-  v6 858.0665 > v8 857.4250. Neither challenger beats the keeper.
+- [CF] status: v2, v6, v8, v9 pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
+  v9 859.4796 > v6 858.0665 > v8 857.4250. No challenger beats the keeper yet.
