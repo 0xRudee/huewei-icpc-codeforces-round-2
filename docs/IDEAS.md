@@ -15,6 +15,7 @@ B. Search quality
 [ ] Or-2opt / 3-opt segment variants for the directed S/R matrices (no free reversal: both S and R are asymmetric).
 [ ] Lin-Kernighan style ejection chains for the path-TSP part (G and E).
 [ ] Adaptive move probabilities (reward moves that produce accepted improvements).
+[ ] Rebalance proposal shares from v20/v21 branch diagnostics: directed succ/pred + ins1 produce ~85-90% of new-best updates, while swap/or-opt/ins2+ take ~30% of proposals and ~10% of bests. Candidate: raise directed from 45% to ~60% (v22 after v21 CF).
 [x] Final deterministic hill-climb: v5 first-improvement inserts/swaps dist<=24 — SA already local-optimal there (no gain alone).
 [x] Window DP optimal reorder (size 11): v6 — small/noise gain locally, CANDIDATE pending official-25 test.
 C. Feasibility / budget
@@ -28,6 +29,7 @@ D. Structure exploitation
 [x] Precompute for each agent the top-K best successors/predecessors by (S - lambda*R) (v12/v17/v18 keepers; v19 adds DAG+interval feasibility filtering).
 E. Engineering
 [x] Faster RNG / avoid exp in hot loop / O(1) incremental deltas & zero-copy validation (v20: O(1) boundary S/R + prefO/prefPin deltas, early-exit validation, -25 exp guard).
+[x] Throughput bundle v21: splitmix64 + Lemire multiply-shift bounded draws (no division) + interleaved float S/R pairs; 1.45-1.55x iterations at the same 4.2 s budget (pending CF).
 [ ] Cache-friendly matrix layout (float instead of double, or S and R interleaved) — measure first.
 [ ] Keep -DDEBUG stats and a scripts/run_all.sh that outputs a markdown table.
 Rejected / dead ends

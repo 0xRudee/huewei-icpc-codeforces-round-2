@@ -31,6 +31,7 @@ v17	2026-12-09	v14 + fix directed successor-insert when y is before x (off-by-on
 v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementary to successor-insert)	876.0219 [CF] (mean 35.0409, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +5.5223 vs v17 (18 better / 6 worse / 1 same), far above noise; inbound directed moves confirmed
 v19	2026-12-09	keeper v18 + feasibility-filtered topSucc/topPred (DAG reachability + propagated intervals)	879.2360 [CF] (mean 35.1694, max 4125ms)	25/25 OK [CF]	NEW KEEPER — +3.2141 vs v18 (14 better / 10 worse / 1 same), clears noise floor; filtering out impossible directed edges pays off
 v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit validation, fast exp guard	885.3612 [CF] (mean 35.4144, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +6.1252 vs v19 (21 better / 4 worse), far above noise; throughput rewrite confirmed
+v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	not measured (pending CF)	not measured	PENDING CANDIDATE — local validation PASS, ~1.45-1.55x iterations at 4.2s; awaits human CF submission
 
 Template for new entries
 ### vN — short title
@@ -472,6 +473,43 @@ Template for new entries
 - Decision: PROMOTED TO KEEPER (885.3612 [CF]). No pending candidate yet; next change
   chosen from this result.
 
+### v21 — throughput-only RNG + matrix bundle on keeper v20 (PENDING CANDIDATE)
+- Hypothesis: v20 showed that extra proposals per second convert directly into score
+  (1.5-2.3x throughput -> +6.13 [CF]). Remaining per-iteration cost is dominated by
+  tryMove() (~93% by gprof on hard2): mt19937_64 plus variable-divisor `%` draws were
+  ~15-20%, and S/R were two separate double matrices (4 MB, random pair accesses).
+  Replacing the engine with splitmix64, mapping every bounded draw with Lemire's
+  multiply-shift (no integer division), and storing S/R as interleaved floats (2 MB,
+  one cache line per pair) should recover another ~1.45-1.55x iterations with the same
+  heuristic, seed, move mix, lists, and temperature schedule.
+- Change: mt19937_64 -> splitmix64 (same seed 712367) with `rnd(k)` via 128-bit
+  multiply-shift; `rng()%k` -> `rnd(k)` and `rng()&1` -> `rng64()&1` everywhere;
+  `double S[][], R[][]` -> `struct SRPair { float s, r; } MX[][]` (interleaved), input
+  parsed with the same strtod then rounded to float; all delta formulas unchanged and
+  still accumulated in double. No move probabilities, top-K lists, phase caps, penalty,
+  or schedule were touched.
+- Expected to help / hurt: should help every family by sample count, as v20 did; largest
+  expected effect at N=400-500 where per-iteration memory traffic is highest. Needing no
+  validity margin, tiny/forced instances should be neutral. Potential downside only from
+  the changed random stream (a fixed seed can be locally unlucky) and float rounding.
+- Risk: low for validity (constraints/cost are integer-exact; S/R only affect the
+  objective). Float pair error is ~1e-5 absolute on S<=100 and ~1e-8 on R<=1, far below
+  the SA acceptance scale and irrelevant to the judge's double-precision score. Delta
+  algebra uses the same float entries, so accumulated curG/curE cannot drift materially.
+- [LOCAL] compiles clean with -O2 -std=c++17 -Wall -Wextra and -std=c++20 -Wall -Wextra;
+  scripts/validate.sh PASS (10/10 valid: samples, 6 edge cases, hard2_mixed400,
+  syn6_mixed500; sample1 14.0714859355, sample2 0.1836316438; max wall 4214ms). Delta
+  cross-check after every commit on hard1/hard2/hard5/syn6: curCost and prefO/prefPin
+  exact, curG/curE within 1e-3 of a full recompute (summation-order only), no abort.
+  Throughput at the real 4.2 s budget, pinned to one CPU: hard2 37.9-39.3M -> 57.4-58.0M
+  iterations (+47-51%), syn6 27.9-31.7M -> 42.8-45.7M (+35-64%). No local scores used
+  to rank or tune; 1.2 s runs are too noisy on this loaded host, so 4.2 s paired runs
+  were used for the throughput measurement only.
+- [CF]: not measured. Awaiting docs/results/v21_cf.txt from the human. Keeper v20
+  (885.3612 [CF]) stands until then; if v21 is worse, v20 must be the final submission
+  (only the last submission counts for system testing).
+- Decision: PENDING CANDIDATE (not promoted). Promote only on a [CF] total with 25/25 OK.
+
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
   files/local_scorer.cpp and built ./local_scorer. It reproduces the statement samples
@@ -490,5 +528,7 @@ Notes
   zero-copy validation + exp guard). Every keeper step since v17 is above the noise floor.
   Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
   differences below ~2.5 points are treated as inconclusive.
+  Pending candidate: v21 (throughput-only RNG + interleaved-float S/R bundle; local gate
+  PASS, 1.45-1.55x iterations at 4.2 s) awaits human CF submission.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
