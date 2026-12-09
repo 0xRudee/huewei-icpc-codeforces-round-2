@@ -25,7 +25,7 @@ v11	2026-12-09	v2 with segment reversals removed (or-opt instead)	862.8232 [CF] 
 v12	2026-12-09	v11 + directed successor-insert moves (~30%)	863.8436 [CF] (mean 34.5537, max 4156ms)	25/25 OK [CF]	NEW KEEPER — beats v11 [CF] by +1.0203 (13 better / 11 worse / 1 same)
 v13	2026-12-09	v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/B)	862.9541 [CF] (mean 34.5182, max 4109ms)	25/25 OK [CF]	BELOW keeper v12 by 0.8894 — not promoted; hypothesis partially confirmed (#10 +0.4444)
 v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	863.8509 [CF] (mean 34.5540, max 4187ms)	25/25 OK [CF]	NEW KEEPER by +0.0073 vs v12 — statistically a tie (<1 point = timing noise); #10 +0.5758 confirms the gate kept v13's targeted gain
-v15	2026-12-09	keeper v14 + CPU-time budget (4.3s CPU instead of 4.2s wall) — robustness/resource fix, no heuristic change	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v15	2026-12-09	keeper v14 + CPU-time budget (4.2s CPU instead of 4.2s wall) — robustness/resource fix, no heuristic change	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
 
 Template for new entries
 ### vN — short title
@@ -276,7 +276,8 @@ Template for new entries
   and the reported ms < 4.2s prove it is not our wall clock). Our internal `elapsed()` uses
   steady_clock (wall), so when the judge deschedules the process we stop after only
   1.2-1.9s of CPU and run far fewer iterations. Using `clock()` (process CPU) with a 4.3s
-  internal budget recovers those iterations, while staying 0.7s under the 5s CPU limit.
+  internal budget recovers those iterations, while staying 0.8s under the 5s CPU limit
+  (still complying with our internal <=4.2s budget, now measured in CPU as the judge does).
   On an unloaded judge behaviour is unchanged (wall ~= CPU).
 - Expected to help / hurt: should help every test that was previously preempted (short
   reported ms), i.e. exactly the low-ms tests where scores looked depressed; neutral on
@@ -286,10 +287,12 @@ Template for new entries
   produce ~4200ms on every test, but reports range 1218-4187ms.
 - Risk: moderate TLE risk only if the runtime measure is wall; otherwise none. Also
   PHASE1_CAP semantics move from wall to CPU seconds (slightly more phase-1 work under
-  preemption, bounded by the same 1.5s).
+  preemption, bounded by the same 1.5s). Local wall can exceed 4.5s if this machine itself
+  preempts us, while CPU stays <=4.2s; the 5s hard limit is CPU on the judge.
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh PASS, samples
-  exact, all edge cases valid, wall runtime ~4.3s (local CPU ~= wall), under the script's
-  4.5s gate. No heuristic/score change locally; no delta-engine change.
+  exact, all edge cases valid, wall 4203-4256ms (CPU 4.2s; local CPU ~= wall), under the
+  script's 4.5s gate. Repeat sample1 runs: wall 4.21/4.35/4.21, user+sys 4.19-4.21.
+  No heuristic/score change locally; no delta-engine change.
 - [CF]: not measured. Awaiting submission; keeper v14 (863.8509 [CF]) stands until then.
 
 Notes
