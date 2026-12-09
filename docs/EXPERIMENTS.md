@@ -21,6 +21,7 @@ v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measu
 v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
 v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	859.4796 [CF] (mean 34.3792, max 3843ms)	25/25 OK [CF]	Submitted by human; beats v6/v8 [CF] but BELOW keeper v2 by 1.9646 — not promoted
 v10	2026-12-09	keeper v2 + precedence-chain block moves (~15% of proposals)	860.7725 [CF] (mean 34.4309, max 4187ms)	25/25 OK [CF]	Submitted by human; closest challenger yet but BELOW keeper v2 by 0.6718 — not promoted
+v11	2026-12-09	keeper v2 with segment reversals removed (or-opt instead)	not measured	not measured	SOLE PENDING CANDIDATE — autonomous submission attempted by agent
 
 Template for new entries
 ### vN — short title
@@ -170,8 +171,26 @@ Template for new entries
 - Decision: NOT promoted (does not beat keeper's [CF] total). Keeper remains v2. Parked;
   chain moves neither clearly help nor clearly hurt at 15% proposal share on this set.
 
+### v11 — no reversals, or-opt instead (SOLE PENDING CANDIDATE, autonomous mode)
+- Hypothesis: S/R are asymmetric, so reversing a segment systematically replaces good
+  directed adjacencies with their unrelated counterparts; reversal proposals (20% inside
+  segment moves + a dedicated 15% branch in v2) mostly waste anneal evaluations. Removing
+  all reversals and using order-preserving or-opt segment moves should search better paths.
+- Expected to help / hurt: should help gain/risk-bound families (adjacency quality is the
+  whole game there); may hurt instances where reversal was a useful escape reshuffle.
+- Risk: reduced move diversity could increase local-optimum trapping; or-opt moves already
+  exist in v2's segment branch, so the marginal change is the proposal mix, not new reach.
+- [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
+  statement targets (~14.07149 / ~0.18363); N=1 outputs "1"; sample1 runtime 4.20s (keeper
+  v2 profile); one synthetic smoke instance valid. No local scores used or recorded.
+- [CF]: not measured yet. Autonomous submission attempted by the agent (human instruction
+  2026-12-09: submissions automatic); result to be pasted by agent into docs/results/v11_cf.txt
+  when the verdict is available. Keeper v2 (861.4443 [CF]) stands until beaten.
+
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
 - [CF] status: v2, v6, v8, v9, v10 pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
   v10 860.7725 > v9 859.4796 > v6 858.0665 > v8 857.4250. No challenger beats the keeper yet.
+  Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
+  validates/times it, submits it itself, and records the verdict when available.
