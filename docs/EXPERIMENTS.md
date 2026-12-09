@@ -32,6 +32,7 @@ v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementar
 v19	2026-12-09	keeper v18 + feasibility-filtered topSucc/topPred (DAG reachability + propagated intervals)	879.2360 [CF] (mean 35.1694, max 4125ms)	25/25 OK [CF]	NEW KEEPER — +3.2141 vs v18 (14 better / 10 worse / 1 same), clears noise floor; filtering out impossible directed edges pays off
 v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit validation, fast exp guard	885.3612 [CF] (mean 35.4144, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +6.1252 vs v19 (21 better / 4 worse), far above noise; throughput rewrite confirmed
 v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	885.7172 [CF] (mean 35.4287, max 4093ms)	25/25 OK [CF]	NEW KEEPER by +0.3560 vs v20 (13 better / 12 worse) — INSIDE the ~2.6 noise floor; kept only because it ties/betters v20 with less time and memory, not as evidence the bundle raised search quality
+v22	2026-12-09	keeper v21 + directed-candidate retry: walk the rest of the same top-K succ/pred list instead of discarding the proposal at the first blocked candidate	not measured (pending CF)	not measured	PENDING CANDIDATE — local gate PASS; valid directed proposals +59-107% at N=400-500, total proposals -0-41%; awaits human CF submission
 
 Template for new entries
 ### vN — short title
@@ -515,6 +516,40 @@ Template for new entries
   caveat that +0.356 is within noise; v20 and v21 are effectively tied. The next change
   must improve search quality, not iteration count.
 
+### v22 — directed-candidate retry on keeper v21 (PENDING CANDIDATE)
+- Hypothesis: v21 proved raw throughput is saturated (+0.36 [CF], inside the ~2.6 noise
+  floor), while v20/v21 branch diagnostics showed the directed successor/predecessor
+  inserts are the productive moves but only ~25-35% pass the state-dependent window
+  check. The old branch picked one random top-K candidate and discarded the whole
+  proposal when that candidate was blocked, even though other candidates in the same
+  list were often insertable from the current state. Retrying the list should raise the
+  number of valid directed proposals per second and shift search effort toward the
+  neighborhood that produced the v17-v19 gains.
+- Change: in both directed branches, draw a random cyclic start in topSucc[x] /
+  topPred[y], then try candidates in that order and use the first that passes
+  checkShiftFwd/Bwd (at most K=8 tries; skip anchors already adjacent). No change to
+  list ranking, move shares, temperature schedule, seed, delta formulas or commit code.
+- Expected to help / hurt: should help gain/risk/mixed families by making directed
+  proposals conditionally valid instead of random-and-often-invalid; neutral on forced
+  orders. The cost is that the extra checks reduce total proposals (generic exploration
+  loses 0-41%), so cost-dominated families that rely on generic insertions could lose
+  more than they gain. Risk of a worse balance on cost-family tests; validity unchanged.
+- Risk: low for correctness (same checks and deltas; only the candidate choice changes).
+  The random cyclic scan picks the first feasible candidate rather than a uniform one,
+  but every candidate is still from the same top-K high-quality list.
+- [LOCAL] compiles clean with -O2 -std=c++17 -Wall -Wextra and -std=c++20 -Wall -Wextra;
+  scripts/validate.sh PASS (10/10 valid: samples exact 14.0714859355 / 0.1836316438,
+  6 edge cases, hard2_mixed400, syn6_mixed500; max wall 4211ms). Diagnostic cap sweep
+  at the real 4.2 s budget (counts only, no local scores): valid directed proposals per
+  run on hard2 = 6.13M (cap 1), 8.56M (2), 9.77M (4), 12.69M (8), with total iterations
+  57.4M/45.4M/33.8M/33.7M; on syn6 = 5.90M/7.79M/10.56M/11.68M with 49.4M/42.0M/35.4M/
+  30.1M. Cap 8 chosen: it is +30% valid directed vs cap 4 on hard2 at equal iterations,
+  and +11% on syn6 for 15% fewer iterations. No local scores used to rank or tune.
+- [CF]: not measured. Awaiting docs/results/v22_cf.txt. Keeper v21 (885.7172 [CF])
+  stands until then; if v22 is worse, v21 must be the final submission (only the last
+  submission counts for system testing).
+- Decision: PENDING CANDIDATE (not promoted). Promote only on a [CF] total with 25/25 OK.
+
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
   files/local_scorer.cpp and built ./local_scorer. It reproduces the statement samples
@@ -535,7 +570,8 @@ Notes
   noise). Every keeper step v17-v20 was above the noise floor; v21 is a technical tie.
   Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
   differences below ~2.5 points are treated as inconclusive.
-  Pending candidate: none. v21 is keeper at 885.7172 [CF] (+0.3560 vs v20, within noise;
-  throughput now saturated). Next lever must be search quality/move mix, not speed.
+  Pending candidate: v22 (directed-candidate retry; local gate PASS, valid directed
+  proposals +59-107% at N=400-500). v21 is keeper at 885.7172 [CF] (+0.3560 vs v20,
+  within noise; throughput saturated). Next lever is search quality, not speed.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
