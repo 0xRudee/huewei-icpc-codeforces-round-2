@@ -25,7 +25,8 @@ v11	2026-12-09	v2 with segment reversals removed (or-opt instead)	862.8232 [CF] 
 v12	2026-12-09	v11 + directed successor-insert moves (~30%)	863.8436 [CF] (mean 34.5537, max 4156ms)	25/25 OK [CF]	NEW KEEPER — beats v11 [CF] by +1.0203 (13 better / 11 worse / 1 same)
 v13	2026-12-09	v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/B)	862.9541 [CF] (mean 34.5182, max 4109ms)	25/25 OK [CF]	BELOW keeper v12 by 0.8894 — not promoted; hypothesis partially confirmed (#10 +0.4444)
 v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	863.8509 [CF] (mean 34.5540, max 4187ms)	25/25 OK [CF]	NEW KEEPER by +0.0073 vs v12 — statistically a tie (<1 point = timing noise); #10 +0.5758 confirms the gate kept v13's targeted gain
-v15	2026-12-09	keeper v14 + CPU-time budget (4.2s CPU instead of 4.2s wall) — robustness/resource fix, no heuristic change	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v15	2026-12-09	keeper v14 + CPU-time budget (clock(), 4.2s CPU instead of 4.2s wall) — timer only, no heuristic change	861.2024 [CF] (mean 34.4481, max 4187ms)	25/25 OK [CF]	BELOW keeper v14 by 2.6485 — not promoted; clock() did NOT lengthen judge-reported runs (min still 1921ms), so it is not usable as a CPU meter there
+v16	2026-12-09	keeper v14 + CPU budget via getrusage(RUSAGE_SELF) user+sys instead of clock() — timer diagnostic, no heuristic change	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
 
 Template for new entries
 ### vN — short title
@@ -293,7 +294,44 @@ Template for new entries
   exact, all edge cases valid, wall 4203-4256ms (CPU 4.2s; local CPU ~= wall), under the
   script's 4.5s gate. Repeat sample1 runs: wall 4.21/4.35/4.21, user+sys 4.19-4.21.
   No heuristic/score change locally; no delta-engine change.
-- [CF]: not measured. Awaiting submission; keeper v14 (863.8509 [CF]) stands until then.
+- [CF] (docs/results/v15_cf.txt, pasted by human): total 861.2024, mean 34.4481,
+  max 4187ms, 25/25 OK. Vs v14: -2.6485 (10 better / 14 worse / 1 same; worst #23 -1.0551,
+  #10 -0.9118). V15 IS HEURISTICALLY IDENTICAL TO V14 (one timer call changed), so this
+  difference measures run-to-run noise plus whatever the timer changed.
+- CRITICAL: v15's judge-reported times still vary down to 1921ms (#23), 2765ms (#11),
+  2796ms (#15), 3000ms (#13). If the judge reported process CPU and clock() were process
+  CPU, all v15 runs would report ~4.2s. They do not. So clock() on the judge does not act
+  as a process-CPU meter (most consistent model: judge reports CPU-like time, clock()
+  behaves like wall there). The CPU-time hypothesis is therefore UNSUPPORTED and v15 is
+  treated as an approximate replicate of v14.
+- Noise estimate: two runs of (near-)identical code total 863.8509 and 861.2024, i.e.
+  ~2.6 points apart. Per-test v15-v14 deltas have std ~0.4. Local repeat measurement
+  (v14, 4 runs on hard1/hard2/hard5/hard6, official scorer, no ranking use): per-instance
+  spreads 0.06-0.38 points, 4-instance total spread 0.445. CF per-test noise is larger
+  than local (preemption/iteration-count variation). Consequence: total differences
+  below ~2.5 points are not reliable single-run evidence; earlier sub-1-point keeper
+  orderings (v12/v14) are statistical ties.
+- Decision: NOT promoted. Keeper remains v14 (863.8509 [CF], best total on record).
+  Follow-up: one diagnostic timer attempt (getrusage) to determine whether a true
+  process-CPU meter changes judge-reported times at all.
+
+### v16 — getrusage CPU budget on keeper v14 (SOLE PENDING CANDIDATE)
+- Hypothesis: v15 failed because clock() on the judge does not track process CPU (its
+  reports still ranged down to 1.9s). getrusage(RUSAGE_SELF) reads the kernel's user+sys
+  CPU accounting directly (a real syscall, not the libc clock() path). If judge-reported
+  ms are CPU, v16 should make them uniformly ~4.2s and recover iterations on preempted
+  runs; if they still vary, the judge is not reporting this process's CPU and the timing
+  lever is dead for good.
+- Expected to help / hurt: helps only if judge time is process CPU; then tests previously
+  preempted to 1.2-1.9s get up to ~3x iterations. Neutral on unloaded tests. Hurts if the
+  judge's limit is wall-clock: CPU 4.2 with preemption can push wall past 5s -> TLE risk.
+  Evidence against wall-limit: v14/v15 self-stop at 4.2 wall but report 1.2-4.2, so the
+  reported metric is not wall.
+- Risk: TLE if the limit metric is wall; otherwise none. Also treats CPU seconds since
+  process start (T0 no longer subtracted), a negligible difference.
+- [LOCAL] compiles clean; scripts/validate.sh PASS; wall ~4.2s, CPU ~4.2s. No heuristic
+  or delta-engine change.
+- [CF]: not measured. Keeper v14 (863.8509 [CF]) stands until then.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -308,9 +346,10 @@ Notes
   v9 859.4796 > v6 858.0665 > v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82
   (no reversals) -> v12 863.84 (directed moves). v13 (cost-aware ranking) regressed overall
   while fixing its target test (#10), pointing to budget-pressure gating as the next lever.
-  v14 863.8509 is keeper (statistical tie with v12; flagged). Sole pending candidate: v15
-  (CPU-time budget, awaits CF). Measurement policy note: judge-reported ms is CPU time,
-  so per-test score noise is dominated by judge preemption; total differences <~1 point
-  are not reliable evidence.
+  v14 863.8509 is keeper (statistical tie with v12). Sole pending candidate: v16 (getrusage
+  CPU budget diagnostic, awaits CF). Measurement policy note (revised 2026-12-09): two runs
+  of near-identical code differ by ~2.6 total, so single-run total differences below ~2.5
+  points are not reliable evidence. Judge-reported ms is not a trustworthy work proxy
+  either (v15's clock()-based CPU budget still reported 1921-4187ms).
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
