@@ -8,7 +8,8 @@ A. Measurement (do first)
 [x] Noise measurement: v2 rerun spread ~0.17 total on hard-6 (timing-based schedule); seed variation still TODO.
 [x] Time-to-best: hard5 best at 2.08s, hard2 at 4.05s (instrumented v2 copy, 2026-12-09).
 B. Search quality
-[ ] Calibrate and tune TEMP_START_F, TEMP_END_F (try 0.2/0.005, 0.5/0.01, 1.0/0.02). (v2 uses 0.5/0.01 of avg|delta|.)
+[~] Calibrate and tune TEMP_START_F, TEMP_END_F (try 0.2/0.005, 0.5/0.01, 1.0/0.02). (v2 uses 0.5/0.01 of avg|delta|.)
+[~] Two-stage cooling (v23): keep the v21 fast cool to T/avg=0.05, then a slow 0.05->0.02 tail (mode 1 only); instrumentation shows the sub-0.02 tail records zero best updates. Pending CF.
 [-] Reheating / restarts from the best solution: tested v3 (3 cycles) and v7 (bursts+DP loop) — noise / worse. Rejected.
 [-] Diversified random-EDF restart: tested v8 — worse (steals anneal time).
 [ ] Or-opt of chains that respect precedence (move a whole DAG chain as one unit). (Segment moves exist in v2; true chain move still TODO.)

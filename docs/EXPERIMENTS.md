@@ -33,6 +33,7 @@ v19	2026-12-09	keeper v18 + feasibility-filtered topSucc/topPred (DAG reachabili
 v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit validation, fast exp guard	885.3612 [CF] (mean 35.4144, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +6.1252 vs v19 (21 better / 4 worse), far above noise; throughput rewrite confirmed
 v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	885.7172 [CF] (mean 35.4287, max 4093ms)	25/25 OK [CF]	NEW KEEPER by +0.3560 vs v20 (13 better / 12 worse) — INSIDE the ~2.6 noise floor; kept only because it ties/betters v20 with less time and memory, not as evidence the bundle raised search quality
 v22	2026-12-09	keeper v21 + directed-candidate retry: walk the rest of the same top-K succ/pred list instead of discarding the proposal at the first blocked candidate	884.2511 [CF] (mean 35.3700, max 4187ms)	25/25 OK [CF]	BELOW keeper v21 by 1.4661 (8 better / 16 worse / 1 same) — not promoted; also below v20 by 1.1101. Retry raises valid directed proposals but the lost generic proposals are worth more; move-mix shift toward directed is rejected
+v23	2026-12-09	keeper v21 + two-stage cooling: keep the v21 fast cool down to T/avg=0.05, then slow 0.05->0.02 tail (mode 1 only)	not measured (pending CF)	not measured	PENDING CANDIDATE — local gate PASS; v21 instrumentation shows the last ~20% below T/avg=0.02 is frozen (zero new bests on hard1/hard2/hard5/syn6) while bests cluster at T/avg 0.02-0.05; pre-knee trajectory bit-identical and best-so-far monotone; awaits human CF submission
 
 Template for new entries
 ### vN — short title
@@ -556,6 +557,40 @@ Template for new entries
   directed-share rebalance idea is now rejected in this form; a future directed change
   must keep the generic proposal budget intact.
 
+### v23 — two-stage cooling on keeper v21 (PENDING CANDIDATE)
+- Hypothesis: v21 time-decile diagnostics and last-best instrumentation show the search
+  is effectively done by ~60-70% of the run. On hard2 the acceptance rate falls from
+  ~22.7% (first decile) to ~0.06-0.12% by the 0.05-0.03 band and ~0.01% below T/avg=0.02;
+  every recorded final best update on hard1/hard2/hard5/syn6 happened at T/avg 0.023-0.045,
+  and no test recorded a new best while cooling below ~0.02. The default geometric
+  0.5->0.01 schedule still spends the last ~20% of the budget in that frozen sub-0.02
+  band. Reclaiming it for a slower 0.05->0.02 tail should keep the chain in the band where
+  improvements actually occur.
+- Change: TEMP_START_F remains 0.5 and the pre-knee cooling is exactly the v21 geometric
+  0.5->0.01, so the first ~59% of the score-search phase is bit-identical to v21. After
+  T/avg=0.05 the mode-1 temperature follows a slower 0.05->0.02 cool over the remaining
+  time. Mode 0 (cost feasibility) keeps the v21 schedule unchanged. Move mix, top-K lists,
+  seed, delta formulas, penalty and commit code untouched.
+- Expected to help / hurt: should help the hard/mixed families whose final refinement
+  happens in the 0.02-0.05 band (the same families that carried v20/v21 gains); the
+  pre-knee best cannot be lost because best-so-far is monotone. It can only hurt tests
+  whose improvement would have come from a sub-0.02 deep-freeze descent, which the v21
+  instrumentation did not observe on hard1/hard2/hard5/syn6.
+- Risk: low for correctness (schedule only; validity is unaffected). The tail is warmer,
+  so the final state may be slightly less polished, but the output is best-so-far, not the
+  final state. Single-run last-best instrumentation is noisy and mixed: vs v21, the knee
+  run's last-best fraction was later on hard2 (0.671 vs 0.657), earlier on syn6 (0.721 vs
+  0.782), and earlier on hard5/hard1 (0.501/0.440 vs 0.617/0.631); tail80 bests were 0 on
+  all four. Treat the local timing evidence as weak and let [CF] decide.
+- [LOCAL] compiles clean with -O2 -std=c++17 -Wall -Wextra and -std=c++20 -Wall -Wextra;
+  scripts/validate.sh PASS (10/10 valid: samples exact 14.0714859355 / 0.1836316438,
+  6 edge cases, hard2_mixed400, syn6_mixed500; max wall 4203ms). No local scores used to
+  rank or tune the schedule.
+- [CF]: not measured. Awaiting docs/results/v23_cf.txt. Keeper v21 (885.7172 [CF]) stands
+  until then; if v23 is worse, v21 must be the final submission (only the last submission
+  counts for system testing).
+- Decision: PENDING CANDIDATE (not promoted). Promote only on a [CF] total with 25/25 OK.
+
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
   files/local_scorer.cpp and built ./local_scorer. It reproduces the statement samples
@@ -576,10 +611,10 @@ Notes
   noise). Every keeper step v17-v20 was above the noise floor; v21 is a technical tie.
   Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
   differences below ~2.5 points are treated as inconclusive.
-  Pending candidate: none. Keeper v21 (885.7172 [CF]). v22 (directed retry) rejected at
-  884.2511 [CF]: shifting the valid-move mix toward directed moves loses generic
-  exploration. Next lever: a search-quality change that does NOT reduce the generic
-  proposal budget (e.g. smarter candidate choice within the existing shares, or a
-  temperature-schedule test).
+  Pending candidate: v23 (two-stage cooling: v21 fast cool to 0.05, then slow 0.05->0.02
+  tail; local gate PASS, pre-knee bit-identical). Keeper v21 (885.7172 [CF]). v22
+  (directed retry) rejected at 884.2511 [CF]: shifting the valid-move mix toward directed
+  moves loses generic exploration. v23 attacks the other measured inefficiency: the last
+  ~20% of the v21 run sits below T/avg=0.02 where no best updates occur.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
