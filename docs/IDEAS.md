@@ -9,8 +9,9 @@ A. Measurement (do first)
 [x] Time-to-best: hard5 best at 2.08s, hard2 at 4.05s (instrumented v2 copy, 2026-12-09).
 B. Search quality
 [~] Calibrate and tune TEMP_START_F, TEMP_END_F (try 0.2/0.005, 0.5/0.01, 1.0/0.02). (v2 uses 0.5/0.01 of avg|delta|.)
-[~] Two-stage cooling (v23): keep the v21 fast cool to T/avg=0.05, then a slow 0.05->0.02 tail (mode 1 only); instrumentation shows the sub-0.02 tail records zero best updates. Pending CF.
-[-] Reheating / restarts from the best solution: tested v3 (3 cycles) and v7 (bursts+DP loop) — noise / worse. Rejected.
+[x] Two-stage cooling (v23): keep the v21 fast cool to T/avg=0.05, then a slow 0.05->0.02 tail (mode 1 only). CF 886.5801, +0.86 vs v21 (within noise but positive); kept. Confirms the sub-0.02 tail is dead time.
+[~] Restart-from-best in the dead tail (v24): at frac 0.80 reset to the best feasible order and re-anneal 0.05->0.02 over the last 20%; best-so-far is never reset. Instrumented second pass finds 3/23/5 new bests on hard2/syn6/hard5; pending CF.
+[-] Reheating / restarts from the best solution: tested v3 (3 cycles) and v7 (bursts+DP loop) — noise / worse. Rejected. (v24 is a narrower variant: one restart only in the measured-dead last 20%, not a cycle from the start.)
 [-] Diversified random-EDF restart: tested v8 — worse (steals anneal time).
 [ ] Or-opt of chains that respect precedence (move a whole DAG chain as one unit). (Segment moves exist in v2; true chain move still TODO.)
 [ ] Or-2opt / 3-opt segment variants for the directed S/R matrices (no free reversal: both S and R are asymmetric).
