@@ -31,7 +31,7 @@ v17	2026-12-09	v14 + fix directed successor-insert when y is before x (off-by-on
 v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementary to successor-insert)	876.0219 [CF] (mean 35.0409, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +5.5223 vs v17 (18 better / 6 worse / 1 same), far above noise; inbound directed moves confirmed
 v19	2026-12-09	keeper v18 + feasibility-filtered topSucc/topPred (DAG reachability + propagated intervals)	879.2360 [CF] (mean 35.1694, max 4125ms)	25/25 OK [CF]	NEW KEEPER — +3.2141 vs v18 (14 better / 10 worse / 1 same), clears noise floor; filtering out impossible directed edges pays off
 v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit validation, fast exp guard	885.3612 [CF] (mean 35.4144, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +6.1252 vs v19 (21 better / 4 worse), far above noise; throughput rewrite confirmed
-v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	not measured (pending CF)	not measured	PENDING CANDIDATE — local validation PASS, ~1.45-1.55x iterations at 4.2s; awaits human CF submission
+v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	885.7172 [CF] (mean 35.4287, max 4093ms)	25/25 OK [CF]	NEW KEEPER by +0.3560 vs v20 (13 better / 12 worse) — INSIDE the ~2.6 noise floor; kept only because it ties/betters v20 with less time and memory, not as evidence the bundle raised search quality
 
 Template for new entries
 ### vN — short title
@@ -505,10 +505,15 @@ Template for new entries
   iterations (+47-51%), syn6 27.9-31.7M -> 42.8-45.7M (+35-64%). No local scores used
   to rank or tune; 1.2 s runs are too noisy on this loaded host, so 4.2 s paired runs
   were used for the throughput measurement only.
-- [CF]: not measured. Awaiting docs/results/v21_cf.txt from the human. Keeper v20
-  (885.3612 [CF]) stands until then; if v21 is worse, v20 must be the final submission
-  (only the last submission counts for system testing).
-- Decision: PENDING CANDIDATE (not promoted). Promote only on a [CF] total with 25/25 OK.
+- [CF] (docs/results/v21_cf.txt, pasted by human): total 885.7172, mean 35.4287,
+  max 4093ms, 25/25 OK. Vs keeper v20: +0.3560 (13 better / 12 worse; worst #19 -0.3011,
+  #3 -0.2045, #12 -0.1763, #10 -0.1473, #4 -0.1074; best #17 +0.3165, #14 +0.3073,
+  #1 +0.2148, #16 +0.1900, #15 +0.1705). The paired 1.45-1.55x iteration gain produced
+  only a noise-level score change: throughput is now saturated (cf. v20's 1.5-2.3x ->
+  +6.13). Time/memory are lower (max 4093ms, 2-5MB vs 4171ms, 4-7MB).
+- Decision: PROMOTED TO KEEPER (885.7172 [CF]) strictly by total, with the explicit
+  caveat that +0.356 is within noise; v20 and v21 are effectively tied. The next change
+  must improve search quality, not iteration count.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -519,16 +524,18 @@ Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
 - [CF] status: v2, v6, v8, v9, v10, v11, v12, v13, v14, v15, v17, v18, v19, v20 pasted
-  (25/25 OK each; v16 compile error, never ran). Totals: v20 885.3612 (CURRENT KEEPER) >
+  (25/25 OK each; v16 compile error, never ran). Totals: v21 885.7172 (CURRENT KEEPER) >
+  v20 885.3612 >
   v19 879.2360 > v18 876.0219 > v17 870.4996 > v14 863.8509 > v12 863.8436 > v13 862.9541 >
   v11 862.8232 > v2 861.4443 > v15 861.2024 > v10 860.7725 > v9 859.4796 > v6 858.0665 >
   v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82 (no reversals) -> v12 863.84
   (directed moves) -> v17 870.50 (directed window bug fix) -> v18 876.02 (predecessor
   inserts) -> v19 879.24 (feasibility-filtered directed lists) -> v20 885.36 (O(1) deltas +
-  zero-copy validation + exp guard). Every keeper step since v17 is above the noise floor.
+  zero-copy validation + exp guard) -> v21 885.72 (faster RNG + float S/R; +0.36, inside
+  noise). Every keeper step v17-v20 was above the noise floor; v21 is a technical tie.
   Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
   differences below ~2.5 points are treated as inconclusive.
-  Pending candidate: v21 (throughput-only RNG + interleaved-float S/R bundle; local gate
-  PASS, 1.45-1.55x iterations at 4.2 s) awaits human CF submission.
+  Pending candidate: none. v21 is keeper at 885.7172 [CF] (+0.3560 vs v20, within noise;
+  throughput now saturated). Next lever must be search quality/move mix, not speed.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
