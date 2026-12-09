@@ -21,7 +21,8 @@ v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measu
 v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
 v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	859.4796 [CF] (mean 34.3792, max 3843ms)	25/25 OK [CF]	Submitted by human; beats v6/v8 [CF] but BELOW keeper v2 by 1.9646 — not promoted
 v10	2026-12-09	keeper v2 + precedence-chain block moves (~15% of proposals)	860.7725 [CF] (mean 34.4309, max 4187ms)	25/25 OK [CF]	Submitted by human; closest challenger yet but BELOW keeper v2 by 0.6718 — not promoted
-v11	2026-12-09	keeper v2 with segment reversals removed (or-opt instead)	not measured	not measured	SOLE PENDING CANDIDATE — autonomous submission attempted by agent
+v11	2026-12-09	v2 with segment reversals removed (or-opt instead)	862.8232 [CF] (mean 34.5129, max 4062ms)	25/25 OK [CF]	NEW KEEPER — beats v2 [CF] by +1.3790 (16 better / 8 worse / 1 same)
+v12	2026-12-09	keeper v11 + directed successor-insert moves (~30%)	not measured	not measured	SOLE PENDING CANDIDATE — autonomous submission attempted by agent
 
 Template for new entries
 ### vN — short title
@@ -183,16 +184,32 @@ Template for new entries
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
   statement targets (~14.07149 / ~0.18363); N=1 outputs "1"; sample1 runtime 4.20s (keeper
   v2 profile); one synthetic smoke instance valid. No local scores used or recorded.
-- [CF]: not measured. Autonomous submission ATTEMPTED 2026-12-09 and BLOCKED on access:
-  agent browser session is logged out of Codeforces and the user's Chrome (logged-in
-  profile) is not connectable (remote debugging unavailable). Unblock: launch Chrome with
-  --remote-debugging-port=9222 while logged into CF contest 2291, then agent submits once
-  and records the verdict to docs/results/v11_cf.txt. Keeper v2 (861.4443 [CF]) stands.
+- [CF] (docs/results/v11_cf.txt, pasted by human): total 862.8232, mean 34.5129,
+  max 4062ms, 25/25 OK. Vs former keeper v2: +1.3790 (16 better / 8 worse / 1 identical #20;
+  best gains: #10 +0.4814, #15 +0.3925, #1 +0.2611; worst: #4 -0.2749, #2 -0.2732).
+  PROMOTED TO KEEPER (best [CF] total, no invalids). Note: autonomous agent submission was
+  attempted first and blocked on access (no authenticated session); human submitted/pasted.
+
+### v12 — directed successor-insert moves on keeper v11 (SOLE PENDING CANDIDATE)
+- Hypothesis: directing 30% of proposals to insert a top-K successor (by S - lambda*R,
+  lambda = 0.002*(Q + 50(N-1)), K=8) right after its best predecessor creates high-value
+  adjacencies faster than uniform proposals. This lever (v4, on v2) was never CF-tested;
+  now stacked on keeper v11 as a single change.
+- Expected to help / hurt: should help gain/risk-bound families; may hurt cost-bound
+  families (successor choice ignores position-dependent cost; also 30% fewer uniform moves).
+- Risk: proposal diversity drops; lambda's G estimate (50/edge) may misweight S vs R on
+  extreme families.
+- [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
+  statement targets (~14.07149 / ~0.18363); N=1 outputs "1"; sample1 runtime 4.20s;
+  one synthetic smoke instance valid. No local scores used or recorded.
+- [CF]: not measured. Autonomous submission attempted by agent; result to be recorded to
+  docs/results/v12_cf.txt when available. Keeper v11 (862.8232 [CF]) stands until beaten.
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- [CF] status: v2, v6, v8, v9, v10 pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
-  v10 860.7725 > v9 859.4796 > v6 858.0665 > v8 857.4250. No challenger beats the keeper yet.
+- [CF] status: v2, v6, v8, v9, v10, v11 pasted (25/25 OK each). Totals: v11 862.8232
+  (CURRENT KEEPER) > v2 861.4443 > v10 860.7725 > v9 859.4796 > v6 858.0665 > v8 857.4250.
+  Sole pending candidate: v12 (awaiting CF).
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
