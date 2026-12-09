@@ -183,9 +183,11 @@ Template for new entries
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
   statement targets (~14.07149 / ~0.18363); N=1 outputs "1"; sample1 runtime 4.20s (keeper
   v2 profile); one synthetic smoke instance valid. No local scores used or recorded.
-- [CF]: not measured yet. Autonomous submission attempted by the agent (human instruction
-  2026-12-09: submissions automatic); result to be pasted by agent into docs/results/v11_cf.txt
-  when the verdict is available. Keeper v2 (861.4443 [CF]) stands until beaten.
+- [CF]: not measured. Autonomous submission ATTEMPTED 2026-12-09 and BLOCKED on access:
+  agent browser session is logged out of Codeforces and the user's Chrome (logged-in
+  profile) is not connectable (remote debugging unavailable). Unblock: launch Chrome with
+  --remote-debugging-port=9222 while logged into CF contest 2291, then agent submits once
+  and records the verdict to docs/results/v11_cf.txt. Keeper v2 (861.4443 [CF]) stands.
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
