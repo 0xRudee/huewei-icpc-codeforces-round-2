@@ -24,7 +24,8 @@ v10	2026-12-09	keeper v2 + precedence-chain block moves (~15% of proposals)	860.
 v11	2026-12-09	v2 with segment reversals removed (or-opt instead)	862.8232 [CF] (mean 34.5129, max 4062ms)	25/25 OK [CF]	NEW KEEPER — beats v2 [CF] by +1.3790 (16 better / 8 worse / 1 same)
 v12	2026-12-09	v11 + directed successor-insert moves (~30%)	863.8436 [CF] (mean 34.5537, max 4156ms)	25/25 OK [CF]	NEW KEEPER — beats v11 [CF] by +1.0203 (13 better / 11 worse / 1 same)
 v13	2026-12-09	v12 + cost-aware directed-successor ranking (adds -lam*O_x*pin_y/B)	862.9541 [CF] (mean 34.5182, max 4109ms)	25/25 OK [CF]	BELOW keeper v12 by 0.8894 — not promoted; hypothesis partially confirmed (#10 +0.4444)
-v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
+v14	2026-12-09	v12 + budget-gated cost-aware ranking (v13 term only when EDF curCost/B > 0.90)	863.8509 [CF] (mean 34.5540, max 4187ms)	25/25 OK [CF]	NEW KEEPER by +0.0073 vs v12 — statistically a tie (<1 point = timing noise); #10 +0.5758 confirms the gate kept v13's targeted gain
+v15	2026-12-09	keeper v14 + CPU-time budget (4.3s CPU instead of 4.2s wall) — robustness/resource fix, no heuristic change	not measured	not measured	SOLE PENDING CANDIDATE — awaiting CF submission
 
 Template for new entries
 ### vN — short title
@@ -257,7 +258,39 @@ Template for new entries
   edge_forced 1.000 ON, edge_n2_tight 1.000 ON, edge_tight_cost 0.450 OFF, edge_wide_dag
   0.950 ON, syn1_mixed60 0.499 OFF, syn5_cost120 0.872 OFF. Local points not recorded as
   results. No change to the delta engine (verified exact on v12; v14 only changes topSucc).
-- [CF]: not measured. Awaiting submission; keeper v12 (863.8436 [CF]) stands until then.
+- [CF] (docs/results/v14_cf.txt, pasted by human): total 863.8509, mean 34.5540,
+  max 4187ms, 25/25 OK. Vs v12: +0.0073 (12 better / 12 worse / 1 same) — a tie within
+  noise (<1 point total). The gate did its job where it was designed to: #10 improved
+  +0.5758 vs v12 (v13 had +0.4444), while #6 recovered +0.1583 vs v12 (v13 had -0.7447).
+- Key measurement insight from this paste: reported ms is CPU time, not wall time. Our
+  solver stops at 4.2s WALL; on a preempted judge that can be only 1.2-1.9s CPU. The
+  per-test score delta v14-v12 correlates r=0.649 with reported ms: the four worst-looking
+  regressions (#4 1218ms, #18 1687ms, #19 1890ms, #8 1921ms) are exactly the most
+  preempted runs, i.e. they got ~1/3 of the iterations. So a large part of per-test
+  scatter (and of v13/v14 differences) is judge load, not heuristic quality.
+- Decision: PROMOTED TO KEEPER (best [CF] total, no invalids), explicitly flagged as a
+  statistical tie with v12. Next change targets the resource loss, not the heuristics.
+
+### v15 — CPU-time budget on keeper v14 (SOLE PENDING CANDIDATE)
+- Hypothesis: the judge's 5s limit is CPU time (Codeforces/Polygon measure processor time,
+  and the reported ms < 4.2s prove it is not our wall clock). Our internal `elapsed()` uses
+  steady_clock (wall), so when the judge deschedules the process we stop after only
+  1.2-1.9s of CPU and run far fewer iterations. Using `clock()` (process CPU) with a 4.3s
+  internal budget recovers those iterations, while staying 0.7s under the 5s CPU limit.
+  On an unloaded judge behaviour is unchanged (wall ~= CPU).
+- Expected to help / hurt: should help every test that was previously preempted (short
+  reported ms), i.e. exactly the low-ms tests where scores looked depressed; neutral on
+  unloaded tests. Expected to hurt: nothing under CPU-limited judging; if the judge
+  actually enforces a 5s WALL limit, the extra CPU could risk TLE on heavily preempted
+  machines. Evidence against wall-limiting: our own wall self-stop at 4.2s would then
+  produce ~4200ms on every test, but reports range 1218-4187ms.
+- Risk: moderate TLE risk only if the runtime measure is wall; otherwise none. Also
+  PHASE1_CAP semantics move from wall to CPU seconds (slightly more phase-1 work under
+  preemption, bounded by the same 1.5s).
+- [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh PASS, samples
+  exact, all edge cases valid, wall runtime ~4.3s (local CPU ~= wall), under the script's
+  4.5s gate. No heuristic/score change locally; no delta-engine change.
+- [CF]: not measured. Awaiting submission; keeper v14 (863.8509 [CF]) stands until then.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -272,6 +305,9 @@ Notes
   v9 859.4796 > v6 858.0665 > v8 857.4250. Keeper progression: v2 861.44 -> v11 862.82
   (no reversals) -> v12 863.84 (directed moves). v13 (cost-aware ranking) regressed overall
   while fixing its target test (#10), pointing to budget-pressure gating as the next lever.
-  Sole pending candidate: v14 (budget-gated version of v13's term, awaiting CF).
+  v14 863.8509 is keeper (statistical tie with v12; flagged). Sole pending candidate: v15
+  (CPU-time budget, awaits CF). Measurement policy note: judge-reported ms is CPU time,
+  so per-test score noise is dominated by judge preemption; total differences <~1 point
+  are not reliable evidence.
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
