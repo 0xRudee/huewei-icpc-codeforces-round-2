@@ -19,6 +19,7 @@ v5	2026-12-09	v2 + deterministic insert/swap polish (distance <=24, first-improv
 v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-objective improvement) + polish	858.0665 [CF] (mean 34.3227, max 3484ms)	25/25 OK [CF]	Submitted by human; beats v8 head-to-head but BELOW keeper v2 [CF] by 3.3778 — not promoted
 v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measured	Parked, unsubmitted
 v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
+v9	2026-12-09	v6 with anneal extended 3.3s -> 3.75s (DP budget ~0.3s)	not measured	not measured	SOLE PENDING CANDIDATE, awaiting human CF submission
 
 Template for new entries
 ### vN — short title
@@ -121,6 +122,24 @@ Template for new entries
   identical on #20; worst regressions vs v6: #15 -0.6199, #6 -0.6154, #25 -0.2758).
 - Decision: parked. The diversified restart did not pay for its split anneal budget on the
   preliminary [CF] set (difference is small; treat <~1-2 points total as near-noise).
+
+### v9 — v6 with longer anneal, shorter DP budget (SOLE PENDING CANDIDATE)
+- Hypothesis: v6's [CF] deficit vs keeper v2 (-3.3778) came from truncating the anneal
+  4.2s -> 3.3s, not from the DP (DP only accepts true-objective improvements). Giving SA
+  3.75s and DP only the last ~0.3s should keep most DP gains while removing most of the
+  SA-time loss.
+- Expected to help / hurt: should help the tests where v6 lost most to v2 on [CF]
+  (#10 -0.9872, #14 -0.7455, #23 -0.4277 vs v2) if those were SA-starved; may hurt
+  instances where DP needs >0.3s to cover all windows (truncated pass now biases toward
+  early windows; at N=500 a full pass is the most likely casualty).
+- Risk: if v6's deficit was instead DP-stage variance or judge timing variance, v9 gains
+  nothing and merely reproduces v6-minus-DP-time. DP truncation is safe (monotone applies).
+- [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
+  statement targets (~14.07149 / ~0.18363); N=1 edge case outputs "1" immediately; sample1
+  runtime 3.76s (<=4.2s internal target); one synthetic smoke instance valid. No local
+  scores used or recorded.
+- [CF]: not measured. NEXT STEP: human submits solutions/solution_v9.cpp and pastes
+  per-test results to docs/results/v9_cf.txt. Keeper v2 (861.4443 [CF]) stands until beaten.
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
