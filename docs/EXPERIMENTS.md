@@ -6,16 +6,17 @@ submission results pasted by the human into docs/results/<version>_cf.txt, recor
 as [CF]. Local runs are recorded ONLY as [LOCAL] validity / runtime / sample-check
 outcomes — local scores are never recorded as results and never rank heuristics.
 Missing numbers are written "not measured" (never invented or back-filled).
-Received so far: docs/results/v6_cf.txt and docs/results/v8_cf.txt (25 tests each).
-v2_cf.txt still missing, so the v2 [CF] total is still "not measured" on record.
+Received so far: docs/results/v6_cf.txt, docs/results/v8_cf.txt, and v2_cf.txt (25 tests
+each; v2 lines extracted verbatim from the comments at the end of the human-provided
+solutions/solution_v2.cpp, confirmed by the human as its CF results).
 
 Version	Date	Change	[CF] total	[CF] valid	Decision
 v1	2026-12-09	EDF init -> SA on cost until feasible -> SA on log-score (hard budget); insert+swap moves; full O(N) re-eval; fixed temp 3e-3..1e-5	not measured (awaiting docs/results/v1_cf.txt)	not measured	Superseded by v2 (keeper, below)
-v2	2026-12-09	Window incremental eval; segment move/reversal; calibrated temp; budget penalty w=20; 4.2 s cutoff	not measured (awaiting docs/results/v2_cf.txt)	not measured	KEEPER per policy until a [CF] result beats it
+v2	2026-12-09	Window incremental eval; segment move/reversal; calibrated temp; budget penalty w=20; 4.2 s cutoff	861.4443 [CF] (mean 34.4578, max 4203ms)	25/25 OK [CF]	KEEPER — highest [CF] total on record (v6 858.0665, v8 857.4250)
 v3	2026-12-09	v2 + reheating cycles restart-from-best	not measured (not submitted)	not measured	Parked, unsubmitted
 v4	2026-12-09	v2 + directed successor-insert moves (top-K by S - lambda*R)	not measured (not submitted)	not measured	Parked, unsubmitted
 v5	2026-12-09	v2 + deterministic insert/swap polish (distance <=24, first-improvement)	not measured (not submitted)	not measured	Parked, unsubmitted
-v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-objective improvement) + polish	858.0665 [CF] (mean 34.3227, max 3484ms)	25/25 OK [CF]	Submitted by human; beats v8 head-to-head, keeper still v2 pending v2_cf.txt
+v6	2026-12-09	v5 + window-DP reorder (window 11, subset DP, keep only on true-objective improvement) + polish	858.0665 [CF] (mean 34.3227, max 3484ms)	25/25 OK [CF]	Submitted by human; beats v8 head-to-head but BELOW keeper v2 [CF] by 3.3778 — not promoted
 v7	2026-12-09	v6 + SA-burst/DP outer loop	not measured (not submitted)	not measured	Parked, unsubmitted
 v8	2026-12-09	v6 + diversified random-EDF restart basin	857.4250 [CF] (mean 34.2970, max 3546ms)	25/25 OK [CF]	Submitted by human; below v6 [CF], parked
 
@@ -45,8 +46,10 @@ Template for new entries
 - [LOCAL] sample1/sample2 outputs valid and match statement targets (~14.07149 / ~0.18363);
   runtime ~4.2s; N=1 handled by early return. Validity/runtime confirmed on synthetic smoke
   instances only (no local scores recorded).
-- [CF]: not measured (awaiting paste to docs/results/v2_cf.txt). Keeper per policy rule 5
-  until a [CF] result beats it.
+- [CF] (docs/results/v2_cf.txt): total 861.4443, mean 34.4578, max 4203ms, 25/25 OK.
+  Keeper: highest [CF] total on record. v6 trails it by 3.3778 (better on 8 tests, worse
+  on 16, identical on #20; worst v6 regressions vs v2: #10 -0.9872, #14 -0.7455, #23 -0.4277).
+  v8 trails it by 4.0193 (better on 6, worse on 18, identical on #20).
 
 ### v3 — reheating cycles (parked, not a candidate)
 - Hypothesis: restarting each cooling cycle from the best-so-far with halved start
@@ -93,8 +96,10 @@ Template for new entries
   max 3484ms, 25/25 OK. Head-to-head vs v8 [CF]: +0.6415 total (v6 better on 14 tests,
   worse on 10, identical on #20); worst v6 deficits vs v8 were outweighed by gains on
   #15 (+0.6199) and #6 (+0.6154) in v6's favour.
-- Decision: v6 > v8 on [CF], but v2 remains KEEPER: v2_cf.txt has not been pasted, so no
-  [CF] total on record beats the keeper's. Paste v2_cf.txt to settle keeper formally.
+- Decision: v6 > v8 on [CF] but v6 does NOT beat keeper v2 [CF] (858.0665 vs 861.4443,
+  -3.3778; 8 tests better, 16 worse, 1 identical). Not promoted. The DP stage is monotone
+  given its starting state, so the deficit is attributable to the shortened 3.3s anneal —
+  the exact risk noted before submission. Parked unless revisited with a full-length anneal.
 
 ### v7 — SA-burst/DP outer loop (parked, not a candidate)
 - Hypothesis: alternating short SA reheat bursts with DP/polish uses time left over after
@@ -120,5 +125,5 @@ Template for new entries
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
-- [CF] status: v6 and v8 pasted (both 25/25 OK, totals above). v2_cf.txt still not pasted,
-  so the keeper question (v2 vs v6) is formally open until that file arrives; v6 leads v8.
+- [CF] status: v2, v6, v8 all pasted (25/25 OK each). Totals: v2 861.4443 (KEEPER) >
+  v6 858.0665 > v8 857.4250. Neither challenger beats the keeper.
