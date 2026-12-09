@@ -15,8 +15,8 @@ B. Search quality
 [ ] Or-2opt / 3-opt segment variants for the directed S/R matrices (no free reversal: both S and R are asymmetric).
 [ ] Lin-Kernighan style ejection chains for the path-TSP part (G and E).
 [ ] Adaptive move probabilities (reward moves that produce accepted improvements).
-[ ] Rebalance proposal shares from v20/v21 branch diagnostics: directed succ/pred + ins1 produce ~85-90% of new-best updates, while swap/or-opt/ins2+ take ~30% of proposals and ~10% of bests. Candidate: raise directed from 45% to ~60% (after v22 CF).
-[x] Directed-candidate retry (v22): walk the rest of the top-K list instead of discarding the proposal on the first blocked candidate; +59-107% valid directed proposals per run (pending CF).
+[-] Rebalance proposal shares toward directed (45% -> 60%): v22 showed that increasing the valid-directed share at the expense of generic proposals loses score. Rejected; keep the generic exploration budget.
+[-] Directed-candidate retry (v22): +59-107% valid directed proposals but CF 884.2511, below v21 by 1.47; the displaced generic proposals were worth more. Rejected.
 [x] Final deterministic hill-climb: v5 first-improvement inserts/swaps dist<=24 — SA already local-optimal there (no gain alone).
 [x] Window DP optimal reorder (size 11): v6 — small/noise gain locally, CANDIDATE pending official-25 test.
 C. Feasibility / budget

@@ -32,7 +32,7 @@ v18	2026-12-09	keeper v17 + directed predecessor-insert moves (15%, complementar
 v19	2026-12-09	keeper v18 + feasibility-filtered topSucc/topPred (DAG reachability + propagated intervals)	879.2360 [CF] (mean 35.1694, max 4125ms)	25/25 OK [CF]	NEW KEEPER — +3.2141 vs v18 (14 better / 10 worse / 1 same), clears noise floor; filtering out impossible directed edges pays off
 v20	2026-12-09	keeper v19 + O(1) incremental deltas, zero-copy early-exit validation, fast exp guard	885.3612 [CF] (mean 35.4144, max 4171ms)	25/25 OK [CF]	NEW KEEPER — +6.1252 vs v19 (21 better / 4 worse), far above noise; throughput rewrite confirmed
 v21	2026-12-09	keeper v20 + throughput-only bundle: splitmix64 RNG, Lemire division-free bounded draws, interleaved float S/R matrices	885.7172 [CF] (mean 35.4287, max 4093ms)	25/25 OK [CF]	NEW KEEPER by +0.3560 vs v20 (13 better / 12 worse) — INSIDE the ~2.6 noise floor; kept only because it ties/betters v20 with less time and memory, not as evidence the bundle raised search quality
-v22	2026-12-09	keeper v21 + directed-candidate retry: walk the rest of the same top-K succ/pred list instead of discarding the proposal at the first blocked candidate	not measured (pending CF)	not measured	PENDING CANDIDATE — local gate PASS; valid directed proposals +59-107% at N=400-500, total proposals -0-41%; awaits human CF submission
+v22	2026-12-09	keeper v21 + directed-candidate retry: walk the rest of the same top-K succ/pred list instead of discarding the proposal at the first blocked candidate	884.2511 [CF] (mean 35.3700, max 4187ms)	25/25 OK [CF]	BELOW keeper v21 by 1.4661 (8 better / 16 worse / 1 same) — not promoted; also below v20 by 1.1101. Retry raises valid directed proposals but the lost generic proposals are worth more; move-mix shift toward directed is rejected
 
 Template for new entries
 ### vN — short title
@@ -545,10 +545,16 @@ Template for new entries
   57.4M/45.4M/33.8M/33.7M; on syn6 = 5.90M/7.79M/10.56M/11.68M with 49.4M/42.0M/35.4M/
   30.1M. Cap 8 chosen: it is +30% valid directed vs cap 4 on hard2 at equal iterations,
   and +11% on syn6 for 15% fewer iterations. No local scores used to rank or tune.
-- [CF]: not measured. Awaiting docs/results/v22_cf.txt. Keeper v21 (885.7172 [CF])
-  stands until then; if v22 is worse, v21 must be the final submission (only the last
-  submission counts for system testing).
-- Decision: PENDING CANDIDATE (not promoted). Promote only on a [CF] total with 25/25 OK.
+- [CF] (docs/results/v22_cf.txt, pasted by human): total 884.2511, mean 35.3700,
+  max 4187ms, 25/25 OK. Vs keeper v21: -1.4661 (8 better / 16 worse / 1 identical #20;
+  worst #3 -0.7345, #4 -0.3163, #9 -0.2395, #23 -0.2173, #16 -0.1970, #6 -0.1827;
+  best #19 +0.4129, #2 +0.1733, #18 +0.1428, #15 +0.0517). The change is within the
+  ~2.6 noise floor but the sign is negative, and v22 is also -1.1101 below v20.
+  Interpretation: simply increasing the valid-directed share is not enough; the generic
+  proposals that were displaced carry exploration value (especially on #3/#4/#9/#23).
+- Decision: NOT PROMOTED (884.2511 [CF]). Keeper remains v21 (885.7172 [CF]). The
+  directed-share rebalance idea is now rejected in this form; a future directed change
+  must keep the generic proposal budget intact.
 
 Notes
 - [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
@@ -570,8 +576,10 @@ Notes
   noise). Every keeper step v17-v20 was above the noise floor; v21 is a technical tie.
   Noise policy: two runs of near-identical code differed by ~2.6 total, so single-run total
   differences below ~2.5 points are treated as inconclusive.
-  Pending candidate: v22 (directed-candidate retry; local gate PASS, valid directed
-  proposals +59-107% at N=400-500). v21 is keeper at 885.7172 [CF] (+0.3560 vs v20,
-  within noise; throughput saturated). Next lever is search quality, not speed.
+  Pending candidate: none. Keeper v21 (885.7172 [CF]). v22 (directed retry) rejected at
+  884.2511 [CF]: shifting the valid-move mix toward directed moves loses generic
+  exploration. Next lever: a search-quality change that does NOT reduce the generic
+  proposal budget (e.g. smarter candidate choice within the existing shares, or a
+  temperature-schedule test).
   Autonomous mode (human, 2026-12-09): agent builds next candidate from [CF] evidence,
   validates/times it, submits it itself, and records the verdict when available.
