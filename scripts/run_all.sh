@@ -4,6 +4,13 @@
 set -u
 SRC="$1"; VER=$(basename "$SRC" .cpp); BIN="/tmp/$VER"
 g++ -O2 -std=c++17 -Wall -Wextra "$SRC" -o "$BIN" || { echo "COMPILE FAILED"; exit 1; }
+if [[ ! -x ./local_scorer ]]; then
+  if [[ -f files/local_scorer.cpp ]]; then
+    g++ -O2 -std=c++17 files/local_scorer.cpp -o local_scorer || { echo "SCORER BUILD FAILED"; exit 1; }
+  else
+    echo "MISSING ./local_scorer (and files/local_scorer.cpp)"; exit 1
+  fi
+fi
 mkdir -p out
 CSV="out/results_${VER}.csv"
 echo "test,valid,points,ms" > "$CSV"
@@ -12,19 +19,15 @@ for f in tests/*.in; do
   s=$(date +%s%N)
   timeout 10 "$BIN" < "$f" > "out/$t.$VER.out"; rc=$?
   ms=$(( ($(date +%s%N) - s) / 1000000 ))
-  res=$(./local_scorer "$f" "out/$t.$VER.out" 2>&1 | tr '\n' ' ')
-  # Parse: valid + points. ADAPT this block to the scorer's real output format.
-  read valid pts < <(python3 - "$rc" "$res" <<'PY'
+  res=$(./local_scorer "$f" "out/$t.$VER.out" 2>&1 | tr '\n' ' '); sc_rc=$?
+  # Parse the official scorer format: "valid: yes|no" and "points: <value>".
+  read valid pts < <(python3 - "$rc" "$sc_rc" "$res" <<'PY'
 import re, sys
-rc, res = int(sys.argv[1]), sys.argv[2]
-m = re.search(r'points\s*[:=]?\s*([0-9].?[0-9]+)', res, re.I)
-if not m:
-    nums = re.findall(r'[0-9].?[0-9]+', res)
-    pts = nums[-1] if nums else "0"
-else:
-    pts = m.group(1)
-bad = rc != 0 or re.search(r'invalid|wrong|error|fail', res, re.I)
-print(0 if bad else 1, pts if not bad else 0)
+src_rc, sc_rc, res = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+vm = re.search(r'valid\s*:\s*(yes|no)', res, re.I)
+pm = re.search(r'points\s*:\s*([-+0-9.eE]+)', res)
+good = src_rc == 0 and sc_rc == 0 and bool(vm) and vm.group(1).lower() == "yes"
+print(1 if good else 0, (pm.group(1) if good and pm else "0"))
 PY
 )
   echo "$t,$valid,$pts,$ms" >> "$CSV"

@@ -226,6 +226,11 @@ Template for new entries
   human submits and pastes docs/results/v13_cf.txt. Keeper v12 (863.8436 [CF]) stands.
 
 Notes
+- [LOCAL] 2026-12-09: official scorer source received (docs/local_scorer.cpp), installed at
+  files/local_scorer.cpp and built ./local_scorer. It reproduces the statement samples
+  exactly (14.0714859355 / 0.1836316438). scripts/run_all.sh parsing adapted to its real
+  format ("valid: yes|no", "points: <value>", exit 1 on invalid). Official instances are
+  still absent, so local scores remain non-ranking per policy.
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
   no local scores from them are recorded or used to rank, tune, accept, or reject anything.
 - [CF] status: v2, v6, v8, v9, v10, v11, v12 pasted (25/25 OK each). Totals: v12 863.8436
