@@ -389,7 +389,11 @@ Template for new entries
   more than the extra directed proposals (risk bounded, move mix still 55% generic).
 - Risk: moderate. New move type can create different local optima; validity remains
   guaranteed by the generic window validator. No timer/delta-engine change.
-- [LOCAL] pending: compile + validate.sh will be run before submission.
+- [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); scripts/validate.sh PASS;
+  samples exact (14.0714859355 / 0.1836316438); all tests/edge/*.in valid; max wall
+  4204ms. Independent window simulation over 20,000 random cases: predecessor move
+  creates the intended x->y adjacency 15,068/15,068 times (0 misses), including the
+  p<j and p>j branches. No local scores used for ranking.
 - [CF]: not measured. Keeper v17 (870.4996 [CF]) stands until then.
 
 Notes
