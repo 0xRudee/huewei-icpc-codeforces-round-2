@@ -202,8 +202,11 @@ Template for new entries
 - [LOCAL] compiles clean (-O2 -std=c++17 -Wall -Wextra); sample1/sample2 valid and match
   statement targets (~14.07149 / ~0.18363); N=1 outputs "1"; sample1 runtime 4.20s;
   one synthetic smoke instance valid. No local scores used or recorded.
-- [CF]: not measured. Autonomous submission attempted by agent; result to be recorded to
-  docs/results/v12_cf.txt when available. Keeper v11 (862.8232 [CF]) stands until beaten.
+- [CF]: not measured. Autonomous submission ATTEMPTED 2026-12-09 and BLOCKED again on
+  access: Chrome (logged-in profile) still not connectable on 127.0.0.1:9222 and the agent
+  browser session still shows logged-out ("Enter | Register"). Human submitted v11 manually
+  last time; same unblock (Chrome --remote-debugging-port=9222, logged into contest 2291)
+  or a manual v12 paste to docs/results/v12_cf.txt is needed. Keeper v11 (862.8232 [CF]).
 
 Notes
 - tests/synthetic/ and tests/hard/ remain only as validity/smoke instance sets. Per policy,
